@@ -15,7 +15,8 @@ const MIN_PASSWORD = 12;
 
 const username = String(process.env.DEV_USERNAME || '').trim();
 const password = String(process.env.DEV_PASSWORD || '');
-const name = String(process.env.DEV_NAME || '').trim() || username;
+// Sem DEV_NAME, uma conta existente mantem o nome que ja tem.
+const name = String(process.env.DEV_NAME || '').trim() || undefined;
 
 if (!username) {
   console.error('Defina DEV_USERNAME (o login da conta Dev) no .env.');
