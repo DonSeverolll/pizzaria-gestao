@@ -430,6 +430,8 @@ function normalizeCategory(value) {
 
 // Um adicional sem categoria vale para tudo; com categoria, so para a dela.
 function availableExtras(item) {
+  // Produto marcado no painel como "sem adicionais" (ex.: pizza doce).
+  if (Number(item.allow_extras ?? 1) === 0) return [];
   return state.extras.filter(
     (extra) => !extra.category || normalizeCategory(extra.category) === normalizeCategory(item.category)
   );

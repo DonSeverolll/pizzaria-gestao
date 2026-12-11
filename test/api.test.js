@@ -245,6 +245,47 @@ test('produtos e adicionais: criar, editar, listar e excluir', async () => {
   assert.equal((await api('DELETE', `/api/admin/extras/${extra.data.id}`, { token: ownerToken })).status, 204);
 });
 
+test('produto sem adicionais: pizza doce mostra so a descricao e ignora adicionais', async () => {
+  const extra = await api('POST', '/api/admin/extras', { token: ownerToken, body: { name: 'Bacon teste', price: 7 } });
+  const doce = await api('POST', '/api/products', {
+    token: ownerToken,
+    body: { name: 'Pizza Doce Teste', category: 'Pizzas Salgadas e Doces', price: 35, description: 'doce de leite', allowExtras: false },
+  });
+  assert.equal(doce.status, 201);
+  const salgada = await api('POST', '/api/products', {
+    token: ownerToken,
+    body: { name: 'Pizza Salgada Teste', category: 'Pizzas Salgadas e Doces', price: 40, description: 'calabresa' },
+  });
+
+  const menu = (await api('GET', '/api/menu')).data;
+  assert.equal(Number(menu.find((item) => item.id === doce.data.id).allow_extras), 0);
+  assert.equal(Number(menu.find((item) => item.id === salgada.data.id).allow_extras), 1);
+
+  const pedido = await api('POST', '/api/orders', {
+    body: {
+      customerName: 'Doce',
+      customerPhone: '81900001111',
+      orderMode: 'retirada',
+      items: [
+        { productId: doce.data.id, extras: [extra.data.id] },
+        { productId: salgada.data.id, extras: [extra.data.id] },
+      ],
+    },
+  });
+  assert.equal(pedido.status, 201);
+  assert.equal(pedido.data.resumo.total, 35 + 40 + 7, 'adicional so entra na pizza que aceita');
+
+  // Reabilitar pelo painel.
+  const editado = await api('PATCH', `/api/products/${doce.data.id}`, { token: ownerToken, body: { allowExtras: true } });
+  assert.equal(Number(editado.data.allow_extras), 1);
+  const soPreco = await api('PATCH', `/api/products/${doce.data.id}`, { token: ownerToken, body: { price: 36 } });
+  assert.equal(Number(soPreco.data.allow_extras), 1, 'editar outro campo nao muda a escolha');
+
+  await api('DELETE', `/api/products/${doce.data.id}`, { token: ownerToken });
+  await api('DELETE', `/api/products/${salgada.data.id}`, { token: ownerToken });
+  await api('DELETE', `/api/admin/extras/${extra.data.id}`, { token: ownerToken });
+});
+
 test('PDV, caixa e relatorio de vendas', async () => {
   const opened = await api('POST', '/api/cash/register/open', { token: ownerToken, body: { initialBalance: 100 } });
   assert.equal(opened.status, 201);

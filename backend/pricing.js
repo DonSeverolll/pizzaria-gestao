@@ -81,7 +81,13 @@ function normalizeCategory(value) {
     .replace(/s$/, '');
 }
 
+// Produto marcado sem adicionais (ex.: pizza doce) nao aceita nenhum.
+function acceptsExtras(product) {
+  return Number(product.allow_extras ?? 1) !== 0;
+}
+
 function extraAppliesTo(extra, product) {
+  if (!acceptsExtras(product)) return false;
   return !extra.category || normalizeCategory(extra.category) === normalizeCategory(product.category);
 }
 
