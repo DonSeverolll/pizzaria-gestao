@@ -3,7 +3,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 
 const { getUserByUsername, getCustomerByLogin, createCustomer } = require('../db');
-const { signToken, authMiddleware, requireAuth, isOwner, ROLE_LABELS, ROLE_PERMISSIONS } = require('../auth');
+const { signToken, authMiddleware, requireAuth, isOwner, effectivePermissions, ROLE_LABELS, ROLE_PERMISSIONS } = require('../auth');
 const { handle, badRequest, conflict, HttpError } = require('../http/errors');
 const { limiters } = require('../http/security');
 const { cleanText } = require('../http/validation');
@@ -49,7 +49,8 @@ router.post(
           name: staffUser.name || staffUser.username,
           role,
           roleLabel: ROLE_LABELS[role] || role,
-          permissions: ROLE_PERMISSIONS[role],
+          permissions: effectivePermissions(staffUser),
+          isDev: Number(staffUser.is_dev) === 1,
           type: 'staff',
         },
       });
@@ -107,8 +108,9 @@ router.get('/auth/me', authMiddleware, requireAuth, (req, res) => {
       username: req.user.username,
       role: req.user.role,
       roleLabel: ROLE_LABELS[req.user.role] || req.user.role,
-      permissions: ROLE_PERMISSIONS[req.user.role] || [],
+      permissions: req.user.permissions || ROLE_PERMISSIONS[req.user.role] || [],
       isOwner: isOwner(req.user.role),
+      isDev: Boolean(req.user.isDev),
     },
   });
 });

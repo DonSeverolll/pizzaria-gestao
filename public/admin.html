@@ -22,7 +22,7 @@
       <main class="admin-content">
         <div id="loginView" class="admin-card login-panel">
           <div style="text-align: center; margin-bottom: 20px;">
-            <img class="brand-logo brand-logo-admin" src="/logo-pl-real.png" alt="Logo PL Pizza" />
+            <img class="brand-logo brand-logo-admin" data-store-logo src="/logo-pl-real.png" alt="Logo da loja" />
             <h2 style="margin: 0 0 8px;">Acesso administrativo</h2>
             <p style="margin: 0; color: var(--muted);">Entre com suas credenciais para controlar a operação da pizzaria</p>
           </div>
@@ -53,6 +53,45 @@
             </div>
           </header>
 
+          <!-- Dashboard da operacao (admin-dashboard.js). Valores em reais so
+               aparecem para perfis com acesso ao lucro. -->
+          <section class="dash" aria-labelledby="dashTitle">
+            <div class="dash-toolbar">
+              <h2 id="dashTitle">Movimento</h2>
+              <div class="dash-periods" role="group" aria-label="Período">
+                <button class="inline-button primary" type="button" data-dash-days="7" aria-pressed="true">7 dias</button>
+                <button class="inline-button" type="button" data-dash-days="14" aria-pressed="false">14 dias</button>
+                <button class="inline-button" type="button" data-dash-days="30" aria-pressed="false">30 dias</button>
+              </div>
+            </div>
+            <p id="dashMessage" class="muted-text" aria-live="polite"></p>
+            <div id="dashKpis" class="summary-grid dash-kpis"></div>
+            <div id="dashQueue" class="dash-queue"></div>
+            <div class="dash-grid">
+              <article class="admin-card dash-card dash-card--wide">
+                <h3 id="dashSeriesTitle">Pedidos por dia</h3>
+                <div id="dashSeries" class="dash-bars"></div>
+              </article>
+              <article class="admin-card dash-card dash-card--wide">
+                <h3>Horário de pico <small id="dashPeak" class="muted-text"></small></h3>
+                <div id="dashHours" class="dash-bars dash-bars--hours"></div>
+              </article>
+              <article class="admin-card dash-card">
+                <h3>De onde vêm os pedidos</h3>
+                <div id="dashSources" class="dash-list"></div>
+              </article>
+              <article class="admin-card dash-card">
+                <h3>Formas de pagamento</h3>
+                <div id="dashPayments" class="dash-list"></div>
+              </article>
+              <article class="admin-card dash-card">
+                <h3>Mais vendidos</h3>
+                <div id="dashProducts" class="dash-list"></div>
+              </article>
+            </div>
+          </section>
+
+          <h2 class="dash-section-title">Mesas agora</h2>
           <section class="summary-grid" id="summaryGrid"></section>
 
           <section class="admin-card">
@@ -75,6 +114,7 @@
     </div>
 
     <script src="/js/core.js"></script>
+    <script src="/admin-dashboard.js"></script>
     <script src="/admin.js"></script>
   </body>
 </html>

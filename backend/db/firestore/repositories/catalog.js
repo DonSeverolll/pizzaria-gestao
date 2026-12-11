@@ -164,6 +164,7 @@ async function getStoreSettings() {
 
 async function saveStoreSettings(settings) {
   await createDb();
+  const current = (await getStoreSettings()) || {};
   await db()
     .collection('settings')
     .doc('store')
@@ -181,6 +182,11 @@ async function saveStoreSettings(settings) {
         delivery_fee: Number(settings.deliveryFee || 0),
         delivery_rule: settings.deliveryRule || 'fixed',
         free_delivery_min: Number(settings.freeDeliveryMin ?? 80),
+        // Campos da vitrine: quem nao manda o campo mantem o valor atual.
+        city: String(settings.city ?? current.city ?? '').trim(),
+        tagline: String(settings.tagline ?? current.tagline ?? '').trim(),
+        maps_url: String(settings.mapsUrl ?? current.maps_url ?? '').trim(),
+        instagram_url: String(settings.instagramUrl ?? current.instagram_url ?? '').trim(),
         updated_at: now(),
       },
       { merge: true }

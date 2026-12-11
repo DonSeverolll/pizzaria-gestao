@@ -229,6 +229,94 @@ function resolveDeliveryLocation(formAddress) {
   return formAddress || formatAddress(getAddress()) || 'Entrega em domicílio';
 }
 
+// ------------------------------------------------ Origem da visita
+// Parametros de campanha (utm_*, gclid, fbclid) e o site de onde o cliente
+// veio ficam guardados por 30 dias e seguem junto com o pedido. O servidor
+// decide o canal (backend/services/attribution.js).
+const ATTRIBUTION_KEY = 'pl-origem';
+const ATTRIBUTION_TTL = 30 * 24 * 60 * 60 * 1000;
+const ATTRIBUTION_PARAMS = ['utm_source', 'utm_medium', 'utm_campaign', 'gclid', 'fbclid'];
+
+function captureAttribution() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const touch = {};
+    for (const name of ATTRIBUTION_PARAMS) {
+      const value = params.get(name);
+      if (value) touch[name] = value.slice(0, 200);
+    }
+    let externalReferrer = '';
+    try {
+      externalReferrer = document.referrer && new URL(document.referrer).host !== window.location.host ? document.referrer : '';
+    } catch {
+      externalReferrer = '';
+    }
+    const stored = readAttribution();
+    // Campanha nova sempre substitui; visita sem campanha so grava se nao ha nada.
+    if (Object.keys(touch).length || (externalReferrer && !stored)) {
+      if (externalReferrer) touch.referrer = externalReferrer.slice(0, 500);
+      localStorage.setItem(ATTRIBUTION_KEY, JSON.stringify({ ...touch, at: Date.now() }));
+    }
+  } catch {
+    // localStorage indisponivel (modo privado): o pedido segue sem origem.
+  }
+}
+
+function readAttribution() {
+  try {
+    const data = JSON.parse(localStorage.getItem(ATTRIBUTION_KEY) || 'null');
+    if (!data || Date.now() - Number(data.at || 0) > ATTRIBUTION_TTL) return null;
+    const { at, ...touch } = data;
+    return touch;
+  } catch {
+    return null;
+  }
+}
+
+// ------------------------------------------------------- WhatsApp
+let storeWhatsapp = null;
+let storeName = 'PL Pizza';
+
+function whatsappLink(text) {
+  return storeWhatsapp ? `https://wa.me/${storeWhatsapp}?text=${encodeURIComponent(text)}` : null;
+}
+
+function setupWhatsappButton() {
+  const button = document.getElementById('whatsappFloat');
+  if (!button) return;
+  const link = whatsappLink(`Olá, ${storeName}! Vim pelo site e quero fazer um pedido.`);
+  button.classList.toggle('hidden', !link);
+  if (link) button.href = link;
+}
+
+// Resumo do pedido para o cliente mandar no WhatsApp da loja.
+function orderWhatsappText(order, resumo, extra = {}) {
+  const lines = [`Olá, ${storeName}! Acabei de fazer o pedido ${order.order_code || `#${order.id}`} pelo site.`];
+  for (const item of resumo?.items || []) {
+    lines.push(`• ${item.quantity}x ${item.name}${item.description ? ` (${item.description})` : ''}`);
+  }
+  if (resumo?.total) lines.push(`Total: ${toCurrency(resumo.total)}`);
+  if (extra.payment) lines.push(`Pagamento: ${extra.payment}`);
+  if (order.delivery_location) lines.push(`Entrega: ${order.delivery_location}`);
+  return lines.join('\n');
+}
+
+function renderOrderActions(container, order, resumo, extra) {
+  if (!container) return;
+  const code = order.order_code;
+  const actions = [];
+  if (code) {
+    actions.push(`<a class="pill pill--outline" href="/pedido?codigo=${encodeURIComponent(code)}">Acompanhar pedido</a>`);
+  }
+  const link = whatsappLink(orderWhatsappText(order, resumo, extra));
+  if (link) {
+    actions.push(`<a class="pill pill--outline is-whatsapp" href="${escapeHtml(link)}" target="_blank" rel="noreferrer">Enviar pedido no WhatsApp</a>`);
+  }
+  container.innerHTML = actions.join('');
+}
+
+captureAttribution();
+
 async function fetchPublicSettings() {
   const response = await fetch('/api/store/public-settings', {
     headers: { Accept: 'application/json' },
@@ -250,6 +338,10 @@ async function loadStoreSettings() {
     state.isOpen = data.isOpen;
     renderCart();
 
+    storeWhatsapp = data.whatsapp || null;
+    storeName = data.companyName || storeName;
+    setupWhatsappButton();
+
     if (storeBrandName) {
       storeBrandName.textContent = data.companyName || 'PL Pizza';
     }
@@ -263,7 +355,7 @@ async function loadStoreSettings() {
       storeBrandSubtitle.textContent = data.phone ? `Contato: ${data.phone}` : 'Pizza artesanal';
     }
     if (storeAddressText) {
-      storeAddressText.innerHTML = `${escapeHtml(data.address || 'Santo Amaro, Recife - PE')}<br />${data.isOpen ? 'Aberto e pronto para receber você com o melhor sabor.' : 'Loja fechada no momento.'}`;
+      storeAddressText.innerHTML = `${escapeHtml(data.address || data.city || '')}<br />${data.isOpen ? 'Aberto e pronto para receber você com o melhor sabor.' : 'Loja fechada no momento.'}`;
     }
 
     applyStoreOpenState(data.isOpen);
@@ -900,7 +992,10 @@ checkoutForm.addEventListener('submit', async (event) => {
     orderMode: getOrderMode(),
     paymentMethod,
     items: orderItems,
+    attribution: readAttribution(),
   };
+  const orderActions = document.getElementById('orderActions');
+  if (orderActions) orderActions.innerHTML = '';
 
   try {
     if (paymentMethod === 'cartao') {
@@ -916,6 +1011,7 @@ checkoutForm.addEventListener('submit', async (event) => {
       pixOrderId.textContent = data.order.order_code || data.order.id;
       pixQrImage.src = data.qrCodeDataUrl;
       pixCopyPaste.value = data.pixPayload;
+      renderOrderActions(document.getElementById('pixOrderActions'), data.order, data.resumo, { payment: 'Pix' });
       pixResult.classList.remove('hidden');
       pixResult.scrollIntoView({ behavior: 'smooth', block: 'start' });
       checkoutMessage.textContent = '';
@@ -932,6 +1028,7 @@ checkoutForm.addEventListener('submit', async (event) => {
       ? `Pedido confirmado! Seu código de retirada é ${code} — informe no balcão.`
       : `Pedido confirmado para ${customerName || 'cliente'}! Código do pedido: ${code}.`;
     checkoutMessage.style.color = '#1d9d5c';
+    renderOrderActions(orderActions, data.order, data.resumo, { payment: 'Dinheiro na entrega' });
     state.cart = [];
     renderCart();
     checkoutForm.reset();

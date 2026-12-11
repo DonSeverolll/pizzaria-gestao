@@ -13,8 +13,8 @@ const db = () => getDb();
 
 function publicUser(row) {
   if (!row) return null;
-  const { id, username, name, role, created_at } = row;
-  return { id, username, name: name ?? null, role, created_at };
+  const { id, username, name, role, created_at, is_dev, blocked_areas } = row;
+  return { id, username, name: name ?? null, role, created_at, is_dev: is_dev ? 1 : 0, blocked_areas: blocked_areas ?? null };
 }
 
 function publicCustomer(row) {
@@ -45,8 +45,9 @@ async function listUsers() {
 
 async function countOwners() {
   await createDb();
-  const snapshot = await db().collection('users').where('role', 'in', ['dono', 'admin']).count().get();
-  return Number(snapshot.data().count || 0);
+  // A conta Dev nao conta: a loja precisa de um dono de verdade.
+  const snapshot = await db().collection('users').where('role', 'in', ['dono', 'admin']).get();
+  return rowsOf(snapshot).filter((row) => !row.is_dev).length;
 }
 
 async function createStaffUser({ username, password, name, role }) {
@@ -170,7 +171,43 @@ async function incrementCustomerOrders(tx, customerId) {
   });
 }
 
+// Modo Dev: areas bloqueadas de uma conta (lista de chaves de PANEL_AREAS).
+async function setUserBlockedAreas(id, areas) {
+  await createDb();
+  await db().collection('users').doc(docId(id)).update({ blocked_areas: areas.length ? areas : null });
+  return getUserById(id);
+}
+
+// Define a unica conta Dev: cria (como dono) ou atualiza a conta pelo usuario,
+// troca a senha e tira o modo Dev de qualquer outra conta.
+async function setDevAccount({ username, name, password }) {
+  await createDb();
+  const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
+  const current = await getUserByUsername(username);
+  let id = current?.id;
+  if (current) {
+    await db().collection('users').doc(docId(id)).update({
+      password_hash: passwordHash,
+      role: 'dono',
+      name: name || current.name || username,
+      blocked_areas: null,
+    });
+  } else {
+    id = (await createStaffUser({ username, password, name: name || username, role: 'dono' })).id;
+  }
+
+  const devs = rowsOf(await db().collection('users').where('is_dev', '==', 1).get());
+  const removed = devs.filter((row) => row.id !== id);
+  const batch = db().batch();
+  for (const row of removed) batch.update(db().collection('users').doc(docId(row.id)), { is_dev: 0 });
+  batch.update(db().collection('users').doc(docId(id)), { is_dev: 1 });
+  await batch.commit();
+  return { user: await getUserById(id), created: !current, removed: removed.map((row) => row.username) };
+}
+
 module.exports = {
+  setUserBlockedAreas,
+  setDevAccount,
   getUserByUsername,
   getUserById,
   listUsers,

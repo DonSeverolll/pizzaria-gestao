@@ -257,6 +257,16 @@ const orderStatusPill = {
   cancelado: 'occupied',
 };
 
+// Resultado do aviso automatico (WhatsApp Cloud API) depois de mudar o status.
+function whatsappNotice(result) {
+  if (!result) return '';
+  if (result.enviado) return result.simulado ? 'WhatsApp (simulado): aviso registrado no log.' : 'Cliente avisado no WhatsApp automaticamente.';
+  if (result.motivo === 'pedido sem telefone') return 'Pedido sem telefone: o cliente não foi avisado.';
+  if (result.motivo && result.motivo.startsWith('falta configurar')) return `Aviso automático não enviado: ${result.motivo}.`;
+  if (result.motivo === 'falha no envio') return 'O aviso automático no WhatsApp falhou. Use o botão "Avisar no WhatsApp".';
+  return '';
+}
+
 function renderOrders(orders) {
   if (!ordersList) return;
 
@@ -274,6 +284,7 @@ function renderOrders(orders) {
               ${order.customer_phone ? `<div class="capacity"><strong>Telefone:</strong> <a href="tel:${escapeHtml(PL.format.telNumber(order.customer_phone))}">${escapeHtml(order.customer_phone)}</a></div>` : ''}
               <div class="capacity"><strong>Local:</strong> ${escapeHtml(order.delivery_location || 'Sem endereço')}</div>
               <div class="capacity"><strong>Pagamento:</strong> ${escapeHtml(order.payment_method || '—')}${order.origin === 'balcao' ? ' (balcão)' : ''}</div>
+              ${order.origem_label && order.origin !== 'balcao' ? `<div class="capacity"><strong>Origem:</strong> ${escapeHtml(order.origem_label)}${order.marketing_campaign ? ` · ${escapeHtml(order.marketing_campaign)}` : ''}</div>` : ''}
               ${order.notes ? `<div class="capacity"><strong>Observações:</strong> ${escapeHtml(order.notes)}</div>` : ''}
               <div class="capacity"><strong>Valor total:</strong> ${currencyDot(order.total_value)}</div>
               <div class="capacity"><strong>Itens:</strong> ${escapeHtml(order.items?.map((item) => `${item.product_name} x ${item.quantity}`).join(', ') || 'Nenhum item')}</div>
@@ -285,7 +296,9 @@ function renderOrders(orders) {
                     `
                   )
                   .join('') || '<span class="muted-text">Sem ações disponíveis</span>'}
+                ${order.whatsapp_link ? `<a class="inline-button whatsapp-button" href="${escapeHtml(order.whatsapp_link)}" target="_blank" rel="noreferrer" title="Abre o WhatsApp com a mensagem da etapa atual">Avisar no WhatsApp</a>` : ''}
               </div>
+              <p class="muted-text order-notice" data-order-notice="${escapeHtml(order.id)}" aria-live="polite"></p>
             </article>
           `;
         })
@@ -304,17 +317,21 @@ function renderOrders(orders) {
       // O servidor recusa transicoes fora do perfil (ex.: cozinha confirmando
       // pagamento): mostra o motivo em vez de falhar em silencio.
       button.disabled = true;
+      let notice = '';
       try {
-        await apiFetch(`/api/orders/${id}/status`, {
+        const updated = await apiFetch(`/api/orders/${id}/status`, {
           method: 'PATCH',
           body: JSON.stringify({ status }),
         });
+        notice = whatsappNotice(updated?.whatsapp);
       } catch (error) {
         alert(error.message);
       } finally {
         button.disabled = false;
       }
-      loadOrders();
+      await loadOrders();
+      const target = ordersList.querySelector(`[data-order-notice="${CSS.escape(String(id))}"]`);
+      if (target && notice) target.textContent = notice;
     });
   });
 }
@@ -380,6 +397,7 @@ if (loginForm) {
 
       PL.auth.setToken(body.token);
       showDashboard();
+      if (window.PLDashboard) window.PLDashboard.load();
       await loadTables();
     } catch (error) {
       if (loginMessage) loginMessage.textContent = error.message;
@@ -443,6 +461,7 @@ if (productForm) {
 if (PL.auth.getToken()) {
   if (loginView && dashboardView) {
     showDashboard();
+    if (window.PLDashboard) window.PLDashboard.load();
   }
   // A pagina de mesas nao tem a tela de login do dashboard, mas tambem lista
   // as mesas: antes ela ficava sempre vazia.

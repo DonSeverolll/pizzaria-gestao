@@ -16,6 +16,7 @@
     crm: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6.5 6.5 0 0 1 3.5 6"/>',
     lucro: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     funcionarios: '<rect x="4" y="3" width="16" height="18" rx="3"/><circle cx="12" cy="10" r="3"/><path d="M8 17a4 4 0 0 1 8 0"/>',
+    dev: '<path d="m8 8-5 4 5 4M16 8l5 4-5 4M14 5l-4 14"/>',
     config: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   };
 
@@ -28,8 +29,10 @@
     { key: 'estoque', label: 'Estoque', href: '/admin-estoque.html', area: 'estoque' },
     { key: 'crm', label: 'CRM / Clientes', href: '/admin-crm.html', area: 'crm' },
     { key: 'lucro', label: 'Dashboard de Lucro', href: '/admin-lucro.html', area: 'lucro' },
-    { key: 'funcionarios', label: 'Funcionários', href: '/admin-funcionarios.html', area: 'owner' },
-    { key: 'config', label: 'Configurações', href: '/admin-config.html', area: 'owner' },
+    { key: 'funcionarios', label: 'Funcionários', href: '/admin-funcionarios.html', area: 'funcionarios', owner: true },
+    { key: 'config', label: 'Configurações', href: '/admin-config.html', area: 'config', owner: true },
+    // So aparece para a conta Dev.
+    { key: 'dev', label: 'Modo Dev', href: '/admin-dev.html', area: 'dev' },
   ];
 
   // Ate esta largura a barra lateral vira gaveta (comeca fechada).
@@ -41,7 +44,8 @@
 
   function canSee(item, user) {
     if (!item.area) return true;
-    if (item.area === 'owner') return Boolean(user?.isOwner);
+    if (item.area === 'dev') return Boolean(user?.isDev);
+    if (item.owner && !user?.isOwner) return false;
     const permissions = user?.permissions || [];
     return permissions.includes('*') || permissions.includes(item.area);
   }
@@ -52,9 +56,9 @@
 
     sidebar.innerHTML = `
       <div class="admin-brand">
-        <img class="brand-logo brand-logo-admin" src="/logo-pl-real.png" alt="Logo PL Pizza" />
+        <img class="brand-logo brand-logo-admin" data-store-logo src="/logo-pl-real.png" alt="Logo da loja" />
         <div>
-          <strong>PL Pizza</strong>
+          <strong data-store-name>PL Pizza</strong>
           <small>${window.PL.dom.escapeHtml(user?.roleLabel || 'Admin')}</small>
         </div>
       </div>
@@ -76,6 +80,29 @@
 
     if (window.PLTheme) {
       window.PLTheme.enhance(sidebar);
+    }
+  }
+
+  // Nome e logo da loja no menu e no titulo da aba (vem de Configuracoes).
+  async function applyStoreBrand() {
+    try {
+      const response = await fetch('/api/store/public-settings');
+      if (!response.ok) return;
+      const data = await response.json();
+      const name = String(data.companyName || '').trim();
+      if (name) {
+        document.querySelectorAll('[data-store-name]').forEach((el) => { el.textContent = name; });
+        document.title = document.title.replace(/PL Pizza$/, name);
+      }
+      if (data.logoUrl) {
+        document.querySelectorAll('[data-store-logo]').forEach((logo) => {
+          const fallback = logo.getAttribute('src');
+          logo.addEventListener('error', () => { logo.src = fallback; }, { once: true });
+          logo.src = data.logoUrl;
+        });
+      }
+    } catch (error) {
+      // Sem rede: fica o nome padrao.
     }
   }
 
@@ -109,6 +136,7 @@
     }
 
     render(sidebar, user);
+    applyStoreBrand();
 
     if (toggle) {
       toggle.addEventListener('click', () => {

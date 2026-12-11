@@ -1,0 +1,141 @@
+/* Vitrine: botao flutuante do WhatsApp, acoes depois do pedido e pagina de
+   acompanhamento (/pedido). */
+
+.whatsapp-float {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px 12px 14px;
+  border-radius: 999px;
+  background: #1f9d55;
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.9rem;
+  text-decoration: none;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+  transition: transform 0.2s ease;
+}
+
+.whatsapp-float:hover {
+  transform: translateY(-2px);
+}
+
+/* A vitrine pinta links com a cor do texto: o botao fica sempre branco. */
+.whatsapp-float,
+.whatsapp-float:hover,
+.site .whatsapp-float,
+.site .whatsapp-float:hover {
+  color: #fff;
+}
+
+.whatsapp-float svg {
+  width: 22px;
+  height: 22px;
+}
+
+@media (max-width: 680px) {
+  .whatsapp-float span { display: none; }
+  .whatsapp-float { padding: 14px; }
+}
+
+.order-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.order-actions:empty {
+  display: none;
+}
+
+.order-actions a {
+  text-decoration: none;
+}
+
+.order-actions .is-whatsapp {
+  border-color: #1f9d55;
+  color: #1f7a45;
+}
+
+/* Pagina /pedido */
+.tracking .nav-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.tracking .nav-brand__name {
+  color: var(--text);
+}
+
+.tracking {
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 32px 18px 80px;
+}
+
+.tracking-card {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--panel);
+}
+
+.tracking-form {
+  display: flex;
+  gap: 10px;
+  margin: 18px 0;
+}
+
+.tracking-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  font: inherit;
+  text-transform: uppercase;
+}
+
+.tracking-steps {
+  display: grid;
+  gap: 10px;
+  margin: 20px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tracking-steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+}
+
+.tracking-steps li::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  flex: none;
+}
+
+.tracking-steps li.is-done { color: var(--text); }
+.tracking-steps li.is-done::before { border-color: var(--pl-basil); background: var(--pl-basil); }
+.tracking-steps li.is-current { color: var(--text); font-weight: 800; }
+.tracking-steps li.is-current::before { border-color: var(--pl-red); background: var(--pl-red); }
+
+.tracking-items {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+}

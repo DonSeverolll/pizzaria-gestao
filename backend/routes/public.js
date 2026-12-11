@@ -6,6 +6,7 @@ const { generatePixQrCode } = require('../pix');
 const { handle, notFound } = require('../http/errors');
 const { limiters } = require('../http/security');
 const { publicBaseUrl } = require('../services/urls');
+const { numeroWhatsapp } = require('../whatsapp');
 
 const router = express.Router();
 
@@ -43,7 +44,13 @@ router.get(
       companyName: settings.company_name,
       logoUrl: settings.logo_url,
       phone: settings.phone,
+      // Numero no formato wa.me (so digitos, com DDI), ou null.
+      whatsapp: numeroWhatsapp(settings.phone),
       address: settings.address,
+      city: settings.city || '',
+      tagline: settings.tagline || '',
+      mapsUrl: settings.maps_url || '',
+      instagramUrl: settings.instagram_url || '',
       isOpen: Boolean(Number(settings.is_open)),
       deliveryFee: Number(settings.delivery_fee || 0),
       deliveryRule: settings.delivery_rule || 'fixed',

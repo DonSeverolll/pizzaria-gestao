@@ -5,7 +5,7 @@ const { run, get, all } = require('../connection');
 const { createDb } = require('../lifecycle');
 const { BCRYPT_COST } = require('../seed');
 
-const PUBLIC_COLUMNS = 'id, username, name, role, created_at';
+const PUBLIC_COLUMNS = 'id, username, name, role, created_at, is_dev, blocked_areas';
 
 // Inclui password_hash: uso exclusivo do login.
 async function getUserByUsername(username) {
@@ -25,7 +25,8 @@ async function listUsers() {
 
 async function countOwners() {
   await createDb();
-  const row = await get(`SELECT COUNT(*) as total FROM users WHERE role IN ('dono', 'admin')`);
+  // A conta Dev nao conta: a loja precisa de um dono de verdade.
+  const row = await get(`SELECT COUNT(*) as total FROM users WHERE role IN ('dono', 'admin') AND COALESCE(is_dev, 0) = 0`);
   return Number(row?.total || 0);
 }
 
@@ -65,7 +66,43 @@ async function deleteStaffUser(id) {
   return run('DELETE FROM users WHERE id = ?', [id]);
 }
 
+// Modo Dev: areas bloqueadas de uma conta (lista de chaves de PANEL_AREAS).
+async function setUserBlockedAreas(id, areas) {
+  await createDb();
+  await run('UPDATE users SET blocked_areas = ? WHERE id = ?', [areas.length ? JSON.stringify(areas) : null, id]);
+  return getUserById(id);
+}
+
+// Define a unica conta Dev: cria (como dono) ou atualiza a conta pelo usuario,
+// troca a senha e tira o modo Dev de qualquer outra conta.
+async function setDevAccount({ username, name, password }) {
+  await createDb();
+  const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
+  const current = await getUserByUsername(username);
+  let id = current?.id;
+  if (current) {
+    await run(`UPDATE users SET password_hash = ?, role = 'dono', name = ?, blocked_areas = NULL WHERE id = ?`, [
+      passwordHash,
+      name || current.name || username,
+      id,
+    ]);
+  } else {
+    const result = await run(`INSERT INTO users (username, password_hash, name, role) VALUES (?, ?, ?, 'dono')`, [
+      username,
+      passwordHash,
+      name || username,
+    ]);
+    id = result.id;
+  }
+  const removed = await all('SELECT id, username FROM users WHERE is_dev = 1 AND id <> ?', [id]);
+  await run('UPDATE users SET is_dev = 0 WHERE id <> ?', [id]);
+  await run('UPDATE users SET is_dev = 1 WHERE id = ?', [id]);
+  return { user: await getUserById(id), created: !current, removed: removed.map((row) => row.username) };
+}
+
 module.exports = {
+  setUserBlockedAreas,
+  setDevAccount,
   getUserByUsername,
   getUserById,
   listUsers,

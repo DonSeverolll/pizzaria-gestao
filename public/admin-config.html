@@ -25,6 +25,12 @@
           <a href="/admin" class="button ghost">Voltar</a>
         </header>
 
+        <section class="admin-card" style="margin-bottom: 24px;" aria-labelledby="diagTitle">
+          <h2 id="diagTitle" style="margin-top: 0;">Pronto para vender?</h2>
+          <p id="diagSummary" class="muted-text">Conferindo o que já está configurado…</p>
+          <ul id="diagList" class="diag-list"></ul>
+        </section>
+
         <section class="admin-card" style="margin-bottom: 24px;">
           <h2 style="margin-top: 0;">Perfil da loja</h2>
           <form id="storeSettingsForm" class="product-form">
@@ -34,7 +40,7 @@
                 <input id="companyName" name="companyName" type="text" />
               </div>
               <div class="form-group">
-                <label for="phone">WhatsApp / Telefone</label>
+                <label for="phone">WhatsApp / Telefone (com DDD)</label>
                 <input id="phone" name="phone" type="text" />
               </div>
             </div>
@@ -69,6 +75,27 @@
             <div class="form-group">
               <label for="address">Endereço</label>
               <input id="address" name="address" type="text" />
+            </div>
+
+            <p class="eyebrow" style="margin-top: 12px;">Textos do site</p>
+            <p class="muted-text">Aparecem na página inicial, no Google e no rodapé. Deixe em branco para usar o texto padrão.</p>
+            <div class="two-columns">
+              <div class="form-group">
+                <label for="city">Bairro e cidade</label>
+                <input id="city" name="city" type="text" maxlength="80" placeholder="Ex.: Santo Amaro, Recife" />
+              </div>
+              <div class="form-group">
+                <label for="instagramUrl">Instagram</label>
+                <input id="instagramUrl" name="instagramUrl" type="url" placeholder="https://instagram.com/sua.pizzaria" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="tagline">Frase de apresentação</label>
+              <input id="tagline" name="tagline" type="text" maxlength="160" placeholder="Ex.: Massa de longa fermentação, assada na hora." />
+            </div>
+            <div class="form-group">
+              <label for="mapsUrl">Link do Google Maps (botão "Como chegar")</label>
+              <input id="mapsUrl" name="mapsUrl" type="url" placeholder="Vazio = busca o endereço no Google Maps" />
             </div>
 
             <div class="two-columns">

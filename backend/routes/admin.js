@@ -3,7 +3,10 @@
 const express = require('express');
 
 const db = require('../db');
-const { authMiddleware, requirePermission, requireOwner, isOwner, ROLE_LABELS } = require('../auth');
+const { authMiddleware, requirePermission, requireOwnerArea, isOwner, hasPermission, ROLE_LABELS } = require('../auth');
+const config = require('../config');
+const { buildDashboard, queryRange } = require('../services/dashboard');
+const { diagnosticar } = require('../services/diagnostico');
 const { handle, badRequest, notFound, conflict } = require('../http/errors');
 const { cleanText, positiveId } = require('../http/validation');
 
@@ -77,16 +80,18 @@ router.get(
 router.get(
   '/admin/users',
   authMiddleware,
-  requireOwner,
+  requireOwnerArea('funcionarios'),
   handle('Erro ao listar funcionários.', async (req, res) => {
-    res.json({ users: await db.listUsers(), roles: ROLE_LABELS });
+    // A conta Dev nao aparece para as outras contas (nem pode ser alterada aqui).
+    const users = await db.listUsers();
+    res.json({ users: req.user.isDev ? users : users.filter((user) => !Number(user.is_dev)), roles: ROLE_LABELS });
   })
 );
 
 router.post(
   '/admin/users',
   authMiddleware,
-  requireOwner,
+  requireOwnerArea('funcionarios'),
   handle('Erro ao criar funcionário.', async (req, res) => {
     const { password, role } = req.body || {};
     const username = cleanText(req.body?.username, 60);
@@ -112,7 +117,7 @@ router.post(
 router.patch(
   '/admin/users/:id',
   authMiddleware,
-  requireOwner,
+  requireOwnerArea('funcionarios'),
   handle('Erro ao atualizar funcionário.', async (req, res) => {
     const id = positiveId(req.params.id);
     const { role, password } = req.body || {};
@@ -126,7 +131,7 @@ router.patch(
     }
 
     const target = id ? await db.getUserById(id) : null;
-    if (!target) {
+    if (!target || Number(target.is_dev)) {
       throw notFound('Funcionário não encontrado.');
     }
 
@@ -142,7 +147,7 @@ router.patch(
 router.delete(
   '/admin/users/:id',
   authMiddleware,
-  requireOwner,
+  requireOwnerArea('funcionarios'),
   handle('Erro ao remover funcionário.', async (req, res) => {
     const id = positiveId(req.params.id);
 
@@ -151,7 +156,7 @@ router.delete(
     }
 
     const target = id ? await db.getUserById(id) : null;
-    if (!target) {
+    if (!target || Number(target.is_dev)) {
       throw notFound('Funcionário não encontrado.');
     }
 
@@ -225,7 +230,7 @@ const withIsOpen = (settings) => ({ ...settings, isOpen: settings ? Boolean(Numb
 router.get(
   '/store/settings',
   authMiddleware,
-  requireOwner,
+  requireOwnerArea('config'),
   handle('Erro ao carregar configurações da loja.', async (req, res) => {
     res.json(withIsOpen(await db.getStoreSettings()));
   })
@@ -234,7 +239,7 @@ router.get(
 router.post(
   '/store/settings',
   authMiddleware,
-  requireOwner,
+  requireOwnerArea('config'),
   handle('Erro ao salvar configurações da loja.', async (req, res) => {
     const body = req.body || {};
     if (body.logoUrl && !/^(https:\/\/|\/(?!\/))[^\s"'<>]*$/i.test(String(body.logoUrl))) {
@@ -243,6 +248,17 @@ router.post(
     if (body.deliveryFee !== undefined && !(Number(body.deliveryFee) >= 0)) {
       throw badRequest('Taxa de entrega inválida.');
     }
+    for (const [field, label] of [['mapsUrl', 'Link do mapa'], ['instagramUrl', 'Link do Instagram']]) {
+      const value = String(body[field] ?? '').trim();
+      if (value && !/^https:\/\/[^\s"'<>]+$/i.test(value)) {
+        throw badRequest(`${label} inválido: use um endereço que comece com https://.`);
+      }
+    }
+    for (const [field, max] of [['city', 80], ['tagline', 160]]) {
+      if (String(body[field] ?? '').length > max) {
+        throw badRequest(`Texto muito longo (máximo de ${max} caracteres).`);
+      }
+    }
     res.json(withIsOpen(await db.saveStoreSettings(body)));
   })
 );
@@ -250,7 +266,7 @@ router.post(
 router.get(
   '/store/hours',
   authMiddleware,
-  requireOwner,
+  requireOwnerArea('config'),
   handle('Erro ao carregar horários da loja.', async (req, res) => {
     const hours = await db.getStoreHours();
     res.json(hours.map((entry) => ({ ...entry, enabled: Boolean(Number(entry.enabled)) })));
@@ -260,7 +276,7 @@ router.get(
 router.post(
   '/store/hours',
   authMiddleware,
-  requireOwner,
+  requireOwnerArea('config'),
   handle('Erro ao salvar horários da loja.', async (req, res) => {
     const hours = Array.isArray(req.body) ? req.body : req.body?.hours || [];
     const validTime = (value) => value === undefined || value === null || value === '' || /^\d{2}:\d{2}$/.test(String(value));
@@ -471,6 +487,38 @@ router.get(
     const period = ['today', '7d', 'month', 'custom'].includes(req.query.period) ? req.query.period : 'today';
     const dateParam = (value) => (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined);
     res.json(await db.getSalesReport({ period, from: dateParam(req.query.from), to: dateParam(req.query.to) }));
+  })
+);
+
+// --------------------------------------------------------------- Dashboard
+
+// Toda a equipe que ve pedidos ve a fila e o movimento; valores em reais so
+// para quem tem a permissao "lucro" (dono e gerente).
+router.get(
+  '/dashboard',
+  authMiddleware,
+  requirePermission('pedidos'),
+  handle('Erro ao carregar o dashboard.', async (req, res) => {
+    const days = [7, 14, 30].includes(Number(req.query.days)) ? Number(req.query.days) : 7;
+    const { start, end } = queryRange(days);
+    const orders = await db.getOrdersBetween(start, end);
+    res.json(buildDashboard(orders, { days, includeRevenue: hasPermission(req.user, 'lucro') }));
+  })
+);
+
+// O que falta configurar para a loja vender por completo.
+router.get(
+  '/admin/diagnostico',
+  authMiddleware,
+  requireOwnerArea('config'),
+  handle('Erro ao gerar o diagnóstico.', async (req, res) => {
+    res.json(
+      diagnosticar({
+        provider: db.currentProvider(),
+        settings: await db.getStoreSettings(),
+        isProduction: config.isProduction,
+      })
+    );
   })
 );
 

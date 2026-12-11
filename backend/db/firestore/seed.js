@@ -100,6 +100,7 @@ async function seedData() {
       logo_url: '/logo-pl-real.png',
       phone: '(99) 99999-9999',
       address: 'Rua das Pizzas, 123',
+      city: 'Santo Amaro, Recife',
       pix_key: 'plpizza@pix',
       pix_owner_name: null,
       pix_city: null,

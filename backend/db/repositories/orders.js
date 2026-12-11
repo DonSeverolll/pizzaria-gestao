@@ -1,6 +1,8 @@
 // Pedidos (orders) e seus itens (order_items).
 const crypto = require('node:crypto');
 
+const { orderCodePrefix } = require('../../config');
+
 const { run, get, all } = require('../connection');
 const { createDb } = require('../lifecycle');
 
@@ -18,7 +20,7 @@ async function generateOrderCode() {
       suffix += ORDER_CODE_ALPHABET[crypto.randomInt(ORDER_CODE_ALPHABET.length)];
     }
 
-    const code = `PL-${suffix}`;
+    const code = `${orderCodePrefix}-${suffix}`;
     const existing = await get('SELECT id FROM orders WHERE order_code = ?', [code]);
     if (!existing) {
       return code;
@@ -26,7 +28,7 @@ async function generateOrderCode() {
   }
 
   // Colidiu 10 vezes (praticamente impossivel): cai para algo garantidamente unico.
-  return `PL-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+  return `${orderCodePrefix}-${Date.now().toString(36).toUpperCase().slice(-6)}`;
 }
 
 async function createOrder({
@@ -43,11 +45,13 @@ async function createOrder({
   paymentReference,
   notes,
   origin = 'site',
+  marketingSource = null,
+  marketingCampaign = null,
 }) {
   await createDb();
   const orderCode = await generateOrderCode();
   const orderResult = await run(
-    `INSERT INTO orders (customer_id, customer_name, customer_login, customer_phone, status, delivery_location, payment_method, total_value, payment_provider, payment_reference, order_code, notes, origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO orders (customer_id, customer_name, customer_login, customer_phone, status, delivery_location, payment_method, total_value, payment_provider, payment_reference, order_code, notes, origin, marketing_source, marketing_campaign) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       customerId || null,
       customerName,
@@ -62,6 +66,8 @@ async function createOrder({
       orderCode,
       notes || null,
       origin,
+      marketingSource || null,
+      marketingCampaign || null,
     ]
   );
 

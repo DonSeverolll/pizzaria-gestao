@@ -37,6 +37,8 @@
 @import url('css/admin/estoque.css');          /* painel: grade de estoque/horarios */
 @import url('css/base/utilities.css');         /* utilitarios (carregados quase no fim) */
 @import url('css/admin/responsive.css');       /* painel: responsivo */
+@import url('css/features/whatsapp.css');      /* vitrine: WhatsApp e acompanhamento do pedido */
+@import url('css/features/dashboard.css');     /* painel: dashboard e diagnostico */
 
 /* ----- Identidade v2 (redesign). Carregada por ultimo: sobrescreve o visual
    antigo sem mexer nos arquivos acima. A vitrine nova vale so dentro de
