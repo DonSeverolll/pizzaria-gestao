@@ -175,8 +175,8 @@ async function notificarStatusPedido(order, { loja, baseUrl, env = process.env, 
     const corpo = corpoMensagem({ para, texto, order, config });
 
     if (config.modo === 'simulado') {
-      // Quebras de linha removidas: o nome do cliente nao pode forjar linhas no log.
-      console.info(`[whatsapp:simulado] para ${para}: ${String(texto).replace(/[\r\n]+/g, ' | ')}`);
+      // So dados fixos no log: nome e texto do cliente ficam de fora.
+      console.info(`[whatsapp:simulado] aviso "${STATUS_LABELS[order.status]}" para final ${para.slice(-4).replace(/\D/g, '')}`);
       return { enviado: true, simulado: true };
     }
 
