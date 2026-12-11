@@ -213,3 +213,45 @@
   .dash-grid { grid-template-columns: 1fr; }
   .dash-card--wide { grid-column: auto; }
 }
+
+/* Modo Dev */
+.dev-accounts {
+  display: grid;
+  gap: 14px;
+}
+
+.dev-account {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.dev-account header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: baseline;
+  margin-bottom: 12px;
+}
+
+.dev-areas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dev-area {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.dev-area:has(input:checked) {
+  border-color: var(--pl-basil);
+  background: var(--pl-basil-soft);
+}

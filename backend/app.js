@@ -24,6 +24,7 @@ const ADMIN_PAGES = [
   'admin-crm',
   'admin-pdv',
   'admin-funcionarios',
+  'admin-dev',
 ];
 
 // Paginas publicas alem da loja.
@@ -85,6 +86,7 @@ function createApp() {
   app.use('/api', require('./routes/payments'));
   app.use('/api', require('./routes/catalog'));
   app.use('/api', require('./routes/admin'));
+  app.use('/api', require('./routes/dev'));
 
   // Rota de API inexistente responde JSON, nunca o HTML do site.
   app.use('/api', (req, res) => {

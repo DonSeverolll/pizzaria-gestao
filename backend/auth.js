@@ -74,6 +74,48 @@ const ROLE_LABELS = {
   cozinha: 'Cozinha',
 };
 
+// Areas do painel que o Dev pode liberar ou bloquear por conta (modo Dev,
+// trazido do projeto do flat). "funcionarios" e "config" sao as areas do dono.
+const PANEL_AREAS = {
+  pedidos: 'Pedidos',
+  pagamentos: 'Confirmar pagamentos',
+  pdv: 'PDV / Balcão',
+  caixa: 'Caixa',
+  mesas: 'Mesas',
+  produtos: 'Produtos',
+  estoque: 'Estoque',
+  lucro: 'Lucro e faturamento',
+  crm: 'CRM',
+  clientes: 'Clientes',
+  funcionarios: 'Funcionários',
+  config: 'Configurações',
+};
+const AREA_KEYS = Object.keys(PANEL_AREAS);
+const OWNER_AREAS = ['funcionarios', 'config'];
+
+function parseBlockedAreas(value) {
+  if (Array.isArray(value)) return value.filter((area) => AREA_KEYS.includes(area));
+  if (!value) return [];
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed.filter((area) => AREA_KEYS.includes(area)) : [];
+  } catch {
+    return [];
+  }
+}
+
+// O que a conta enxerga de fato: o perfil, menos o que o Dev bloqueou.
+// A conta Dev ve tudo, sempre.
+function effectivePermissions(user) {
+  if (!user) return [];
+  if (Number(user.is_dev) === 1 || user.is_dev === true) return ['*'];
+  const base = ROLE_PERMISSIONS[user.role] || [];
+  const blocked = parseBlockedAreas(user.blocked_areas);
+  if (!blocked.length) return base;
+  const expanded = base.includes('*') ? AREA_KEYS : base;
+  return expanded.filter((area) => !blocked.includes(area));
+}
+
 // O perfil de funcionario vem do banco a cada requisicao, nao do token: quem
 // foi removido ou rebaixado perde o acesso na hora, sem esperar o token expirar.
 async function resolveStaffUser(decoded) {
@@ -82,7 +124,15 @@ async function resolveStaffUser(decoded) {
   if (!user || !ROLE_PERMISSIONS[user.role]) {
     return null;
   }
-  return { id: user.id, username: user.username, name: user.name, role: user.role, type: 'staff' };
+  return {
+    id: user.id,
+    username: user.username,
+    name: user.name,
+    role: user.role,
+    type: 'staff',
+    isDev: Number(user.is_dev) === 1 || user.is_dev === true,
+    permissions: effectivePermissions(user),
+  };
 }
 
 async function resolveUser(token) {
@@ -142,8 +192,13 @@ function isOwner(role) {
   return role === 'dono' || role === 'admin';
 }
 
-function hasPermission(role, area) {
-  const permissions = ROLE_PERMISSIONS[role];
+// Aceita o usuario da requisicao (permissoes ja com os bloqueios do Dev) ou,
+// por compatibilidade, so o nome do perfil.
+function hasPermission(userOrRole, area) {
+  const permissions =
+    typeof userOrRole === 'string'
+      ? ROLE_PERMISSIONS[userOrRole]
+      : userOrRole?.permissions || ROLE_PERMISSIONS[userOrRole?.role];
   if (!permissions) return false;
   return permissions.includes('*') || permissions.includes(area);
 }
@@ -159,7 +214,7 @@ function requireStaff(req, res, next) {
 
 function requirePermission(area) {
   return function permissionMiddleware(req, res, next) {
-    if (!req.user || !hasPermission(req.user.role, area)) {
+    if (!req.user || !hasPermission(req.user, area)) {
       return res.status(403).json({ message: 'Seu perfil não tem acesso a esta área.' });
     }
 
@@ -173,6 +228,27 @@ function requireOwner(req, res, next) {
     return res.status(403).json({ message: 'Apenas o dono pode executar esta ação.' });
   }
 
+  return next();
+}
+
+// Area do dono que o Dev pode bloquear (funcionarios, config).
+function requireOwnerArea(area) {
+  return function ownerAreaMiddleware(req, res, next) {
+    if (!req.user || !isOwner(req.user.role)) {
+      return res.status(403).json({ message: 'Apenas o dono pode executar esta ação.' });
+    }
+    if (!hasPermission(req.user, area)) {
+      return res.status(403).json({ message: 'Esta área foi bloqueada para a sua conta.' });
+    }
+    return next();
+  };
+}
+
+// Modo Dev: para qualquer outra conta, a area nao existe (404).
+function requireDev(req, res, next) {
+  if (!req.user || !req.user.isDev) {
+    return res.status(404).json({ message: 'Rota não encontrada.' });
+  }
   return next();
 }
 
@@ -200,7 +276,14 @@ module.exports = {
   requireAuth,
   requireStaff,
   requireOwner,
+  requireOwnerArea,
+  requireDev,
   requirePermission,
+  effectivePermissions,
+  parseBlockedAreas,
+  PANEL_AREAS,
+  AREA_KEYS,
+  OWNER_AREAS,
   hasPermission,
   isOwner,
   ROLE_PERMISSIONS,

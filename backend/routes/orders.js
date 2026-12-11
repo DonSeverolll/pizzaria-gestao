@@ -38,7 +38,7 @@ const PDV_PAYMENT_METHODS = ['dinheiro', 'pix', 'cartao'];
 function assertTransitionAllowed(user, from, to) {
   if (from === to) return;
 
-  if (from === 'aguardando-pagamento' && to !== 'cancelado' && !hasPermission(user.role, 'pagamentos')) {
+  if (from === 'aguardando-pagamento' && to !== 'cancelado' && !hasPermission(user, 'pagamentos')) {
     throw new HttpError(403, 'Seu perfil não pode confirmar pagamentos.');
   }
 

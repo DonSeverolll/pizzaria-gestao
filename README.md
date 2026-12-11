@@ -22,6 +22,13 @@ pizzaria:
 | **SEO**: dados estruturados de restaurante (schema.org), Open Graph, `robots.txt` e `sitemap.xml`, tudo a partir do cadastro da loja | `/`, `/robots.txt`, `/sitemap.xml` | `PUBLIC_BASE_URL` |
 | **Pronto para vender?** diagnóstico do que falta configurar (Pix, cartão, fotos, WhatsApp, banco, segredos) | painel › Configurações (dono) | nada |
 
+**Modo Dev** (trazido do Flat Carneiros): uma única conta Dev vê todas as
+áreas e é a única que libera ou bloqueia áreas do painel para cada conta
+(painel › Modo Dev). Para as outras contas, a área e a própria conta Dev não
+aparecem. A conta é criada ou tem a senha trocada com `npm run dev:definir`,
+lendo `DEV_USERNAME`, `DEV_NAME` e `DEV_PASSWORD` do `.env` (a senha vira
+hash; apague-a do `.env` depois).
+
 Valores em reais no dashboard só aparecem para perfis com acesso ao lucro
 (dono e gerente); a cozinha vê a fila e o movimento.
 

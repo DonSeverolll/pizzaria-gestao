@@ -14,6 +14,7 @@
     "test:firestore": "npx --yes firebase-tools@15.36.0 emulators:exec --only firestore,storage --project demo-pizzaria \"node scripts/run-firestore-tests.js\"",
     "emulators": "npx --yes firebase-tools@15.36.0 emulators:start --only firestore,storage --project demo-pizzaria",
     "db:migrate": "node scripts/migrate.js",
+    "dev:definir": "node scripts/definir-dev.js",
     "firestore:migrar": "node --env-file-if-exists=.env.migracao.local scripts/migrar-para-firestore.js",
     "audit": "npm audit --audit-level=moderate"
   },

@@ -469,6 +469,79 @@ test('seo: dados estruturados, robots.txt, sitemap e pagina de acompanhamento', 
   assert.match(tracking.data, /Acompanhar pedido/);
 });
 
+test('modo dev: conta unica, invisivel para os outros e libera ou bloqueia areas', async () => {
+  const db = require('../backend/db');
+  const first = await db.setDevAccount({ username: 'Dev Antigo', name: 'Dev Antigo', password: 'senha-dev-antiga-123' });
+  assert.equal(first.created, true);
+  const { user: dev, removed } = await db.setDevAccount({ username: 'Alejandro Ti', name: 'Alejandro Ti', password: 'senha-dev-forte-123' });
+  assert.deepEqual(removed, ['Dev Antigo']);
+  assert.equal(Number(dev.is_dev), 1);
+
+  const devLogin = await api('POST', '/api/auth/login', { body: { username: 'Alejandro Ti', password: 'senha-dev-forte-123' } });
+  assert.equal(devLogin.status, 200);
+  assert.equal(devLogin.data.user.isDev, true);
+  const devToken = devLogin.data.token;
+  const oldDevToken = await login('Dev Antigo', 'senha-dev-antiga-123');
+  assert.equal((await api('GET', '/api/dev/accounts', { token: oldDevToken })).status, 404, 'so existe um Dev');
+
+  // Para o dono, a area Dev nao existe e a conta Dev nao aparece.
+  assert.equal((await api('GET', '/api/dev/accounts', { token: ownerToken })).status, 404);
+  const staff = (await api('GET', '/api/admin/users', { token: ownerToken })).data.users;
+  assert.ok(!staff.some((user) => user.username === 'Alejandro Ti'));
+  assert.equal((await api('DELETE', `/api/admin/users/${dev.id}`, { token: ownerToken })).status, 404);
+  assert.equal((await api('PATCH', `/api/admin/users/${dev.id}`, { token: ownerToken, body: { password: 'outra-senha-123' } })).status, 404);
+
+  const me = await api('GET', '/api/auth/me', { token: devToken });
+  assert.equal(me.data.user.isDev, true);
+
+  const manager = await api('POST', '/api/admin/users', {
+    token: ownerToken,
+    body: { username: 'gerente-dev', password: 'senha-gerente', role: 'gerente' },
+  });
+  const managerToken = await login('gerente-dev', 'senha-gerente');
+  assert.equal((await api('GET', '/api/orders', { token: managerToken })).status, 200);
+
+  const accounts = await api('GET', '/api/dev/accounts', { token: devToken });
+  assert.equal(accounts.status, 200);
+  assert.ok(!accounts.data.accounts.some((account) => account.username === 'Alejandro Ti'));
+  const managerAccount = accounts.data.accounts.find((account) => account.username === 'gerente-dev');
+  assert.ok(managerAccount.areas.includes('pedidos'));
+  assert.ok(!managerAccount.areas.includes('funcionarios'));
+
+  const blocked = await api('PUT', `/api/dev/accounts/${manager.data.id}/blocked`, {
+    token: devToken,
+    body: { blocked: ['pedidos', 'lucro', 'funcionarios'] },
+  });
+  assert.equal(blocked.status, 200);
+  assert.deepEqual(blocked.data.blocked, ['pedidos', 'lucro'], 'so bloqueia o que o perfil tem');
+  assert.equal((await api('GET', '/api/orders', { token: managerToken })).status, 403, 'bloqueio vale na hora');
+  assert.equal((await api('GET', '/api/inventory', { token: managerToken })).status, 200);
+  const managerMe = await api('GET', '/api/auth/me', { token: managerToken });
+  assert.ok(!managerMe.data.user.permissions.includes('pedidos'));
+
+  // Dono com a area de configuracoes bloqueada.
+  const owner2 = await api('POST', '/api/admin/users', {
+    token: ownerToken,
+    body: { username: 'dono-dev', password: 'senha-dono2', role: 'dono' },
+  });
+  await api('PUT', `/api/dev/accounts/${owner2.data.id}/blocked`, { token: devToken, body: { blocked: ['config'] } });
+  const owner2Token = await login('dono-dev', 'senha-dono2');
+  assert.equal((await api('GET', '/api/store/settings', { token: owner2Token })).status, 403);
+  assert.equal((await api('GET', '/api/admin/users', { token: owner2Token })).status, 200);
+
+  assert.equal(
+    (await api('PUT', `/api/dev/accounts/${dev.id}/blocked`, { token: devToken, body: { blocked: ['pedidos'] } })).status,
+    400,
+    'a conta Dev nao pode ser restringida'
+  );
+  assert.equal(
+    (await api('PUT', `/api/dev/accounts/${manager.data.id}/blocked`, { token: devToken, body: { blocked: ['xyz'] } })).status,
+    400
+  );
+  await api('PUT', `/api/dev/accounts/${manager.data.id}/blocked`, { token: devToken, body: { blocked: [] } });
+  assert.equal((await api('GET', '/api/orders', { token: managerToken })).status, 200);
+});
+
 // ---------------------------------------------------------------------------
 // Regressoes de seguranca (achados da revisao de seguranca).
 

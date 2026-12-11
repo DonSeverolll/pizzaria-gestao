@@ -3,7 +3,7 @@
 const express = require('express');
 
 const db = require('../db');
-const { authMiddleware, requirePermission, requireOwner, isOwner, hasPermission, ROLE_LABELS } = require('../auth');
+const { authMiddleware, requirePermission, requireOwnerArea, isOwner, hasPermission, ROLE_LABELS } = require('../auth');
 const config = require('../config');
 const { buildDashboard, queryRange } = require('../services/dashboard');
 const { diagnosticar } = require('../services/diagnostico');
@@ -80,16 +80,18 @@ router.get(
 router.get(
   '/admin/users',
   authMiddleware,
-  requireOwner,
+  requireOwnerArea('funcionarios'),
   handle('Erro ao listar funcionários.', async (req, res) => {
-    res.json({ users: await db.listUsers(), roles: ROLE_LABELS });
+    // A conta Dev nao aparece para as outras contas (nem pode ser alterada aqui).
+    const users = await db.listUsers();
+    res.json({ users: req.user.isDev ? users : users.filter((user) => !Number(user.is_dev)), roles: ROLE_LABELS });
   })
 );
 
 router.post(
   '/admin/users',
   authMiddleware,
-  requireOwner,
+  requireOwnerArea('funcionarios'),
   handle('Erro ao criar funcionário.', async (req, res) => {
     const { password, role } = req.body || {};
     const username = cleanText(req.body?.username, 60);
@@ -115,7 +117,7 @@ router.post(
 router.patch(
   '/admin/users/:id',
   authMiddleware,
-  requireOwner,
+  requireOwnerArea('funcionarios'),
   handle('Erro ao atualizar funcionário.', async (req, res) => {
     const id = positiveId(req.params.id);
     const { role, password } = req.body || {};
@@ -129,7 +131,7 @@ router.patch(
     }
 
     const target = id ? await db.getUserById(id) : null;
-    if (!target) {
+    if (!target || Number(target.is_dev)) {
       throw notFound('Funcionário não encontrado.');
     }
 
@@ -145,7 +147,7 @@ router.patch(
 router.delete(
   '/admin/users/:id',
   authMiddleware,
-  requireOwner,
+  requireOwnerArea('funcionarios'),
   handle('Erro ao remover funcionário.', async (req, res) => {
     const id = positiveId(req.params.id);
 
@@ -154,7 +156,7 @@ router.delete(
     }
 
     const target = id ? await db.getUserById(id) : null;
-    if (!target) {
+    if (!target || Number(target.is_dev)) {
       throw notFound('Funcionário não encontrado.');
     }
 
@@ -228,7 +230,7 @@ const withIsOpen = (settings) => ({ ...settings, isOpen: settings ? Boolean(Numb
 router.get(
   '/store/settings',
   authMiddleware,
-  requireOwner,
+  requireOwnerArea('config'),
   handle('Erro ao carregar configurações da loja.', async (req, res) => {
     res.json(withIsOpen(await db.getStoreSettings()));
   })
@@ -237,7 +239,7 @@ router.get(
 router.post(
   '/store/settings',
   authMiddleware,
-  requireOwner,
+  requireOwnerArea('config'),
   handle('Erro ao salvar configurações da loja.', async (req, res) => {
     const body = req.body || {};
     if (body.logoUrl && !/^(https:\/\/|\/(?!\/))[^\s"'<>]*$/i.test(String(body.logoUrl))) {
@@ -253,7 +255,7 @@ router.post(
 router.get(
   '/store/hours',
   authMiddleware,
-  requireOwner,
+  requireOwnerArea('config'),
   handle('Erro ao carregar horários da loja.', async (req, res) => {
     const hours = await db.getStoreHours();
     res.json(hours.map((entry) => ({ ...entry, enabled: Boolean(Number(entry.enabled)) })));
@@ -263,7 +265,7 @@ router.get(
 router.post(
   '/store/hours',
   authMiddleware,
-  requireOwner,
+  requireOwnerArea('config'),
   handle('Erro ao salvar horários da loja.', async (req, res) => {
     const hours = Array.isArray(req.body) ? req.body : req.body?.hours || [];
     const validTime = (value) => value === undefined || value === null || value === '' || /^\d{2}:\d{2}$/.test(String(value));
@@ -489,7 +491,7 @@ router.get(
     const days = [7, 14, 30].includes(Number(req.query.days)) ? Number(req.query.days) : 7;
     const { start, end } = queryRange(days);
     const orders = await db.getOrdersBetween(start, end);
-    res.json(buildDashboard(orders, { days, includeRevenue: hasPermission(req.user.role, 'lucro') }));
+    res.json(buildDashboard(orders, { days, includeRevenue: hasPermission(req.user, 'lucro') }));
   })
 );
 
@@ -497,7 +499,7 @@ router.get(
 router.get(
   '/admin/diagnostico',
   authMiddleware,
-  requireOwner,
+  requireOwnerArea('config'),
   handle('Erro ao gerar o diagnóstico.', async (req, res) => {
     res.json(
       diagnosticar({
