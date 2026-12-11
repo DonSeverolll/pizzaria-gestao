@@ -44,6 +44,7 @@ async function createProduct(product) {
     // preco ja leem esse formato.
     size_prices: product.sizePrices ? JSON.stringify(product.sizePrices) : null,
     active: 1,
+    allow_extras: product.allowExtras === false ? 0 : 1,
   }));
   return { id, changes: 1 };
 }
@@ -69,6 +70,7 @@ async function updateProduct(id, product) {
     measure: product.measure ?? current.measure,
     size_prices: product.sizePrices !== undefined ? JSON.stringify(product.sizePrices) : current.size_prices,
     active: product.active !== undefined ? (product.active ? 1 : 0) : current.active,
+    allow_extras: product.allowExtras !== undefined ? (product.allowExtras ? 1 : 0) : (current.allow_extras ?? 1),
   });
 
   return toRow(await ref.get());

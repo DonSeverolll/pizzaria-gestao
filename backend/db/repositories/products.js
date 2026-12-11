@@ -5,7 +5,7 @@ const { createDb } = require('../lifecycle');
 async function createProduct(product) {
   await createDb();
   return run(
-    `INSERT INTO menu_items (name, category, description, price, ingredients, image, flavors, sizes, dough_type, measure, size_prices) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO menu_items (name, category, description, price, ingredients, image, flavors, sizes, dough_type, measure, size_prices, allow_extras) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       product.name,
       product.category,
@@ -18,6 +18,7 @@ async function createProduct(product) {
       product.doughType || '',
       product.measure || '',
       product.sizePrices ? JSON.stringify(product.sizePrices) : null,
+      product.allowExtras === false ? 0 : 1,
     ]
   );
 }
@@ -42,10 +43,11 @@ async function updateProduct(id, product) {
     measure: product.measure ?? current.measure,
     sizePrices: product.sizePrices !== undefined ? JSON.stringify(product.sizePrices) : current.size_prices,
     active: product.active !== undefined ? (product.active ? 1 : 0) : current.active,
+    allowExtras: product.allowExtras !== undefined ? (product.allowExtras ? 1 : 0) : (current.allow_extras ?? 1),
   };
 
   await run(
-    `UPDATE menu_items SET name = ?, category = ?, description = ?, price = ?, ingredients = ?, image = ?, flavors = ?, sizes = ?, dough_type = ?, measure = ?, size_prices = ?, active = ? WHERE id = ?`,
+    `UPDATE menu_items SET name = ?, category = ?, description = ?, price = ?, ingredients = ?, image = ?, flavors = ?, sizes = ?, dough_type = ?, measure = ?, size_prices = ?, active = ?, allow_extras = ? WHERE id = ?`,
     [
       merged.name,
       merged.category,
@@ -59,6 +61,7 @@ async function updateProduct(id, product) {
       merged.measure,
       merged.sizePrices,
       merged.active,
+      merged.allowExtras,
       id,
     ]
   );

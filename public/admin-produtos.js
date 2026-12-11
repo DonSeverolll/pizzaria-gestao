@@ -64,6 +64,7 @@ function fillFormForEdit(product) {
   document.getElementById('productFlavors').value = product.flavors || '';
   document.getElementById('productSizes').value = product.sizes || '';
   document.getElementById('productDoughType').value = product.dough_type || '';
+  document.getElementById('productAllowExtras').checked = Number(product.allow_extras ?? 1) !== 0;
   document.getElementById('productMeasure').value = product.measure || '';
 
   const sizePrices = parseSizePrices(product);
@@ -218,6 +219,7 @@ if (productForm) {
       flavors: document.getElementById('productFlavors').value.trim(),
       sizes: document.getElementById('productSizes').value.trim(),
       doughType: document.getElementById('productDoughType').value.trim(),
+      allowExtras: document.getElementById('productAllowExtras').checked,
       measure: document.getElementById('productMeasure').value.trim(),
       sizePrices: buildSizePrices(),
     };
