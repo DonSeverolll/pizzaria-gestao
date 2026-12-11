@@ -28,6 +28,7 @@ const ADMIN_PAGES = [
 
 // Paginas publicas alem da loja.
 const PUBLIC_PAGES = ['pedido'];
+const SERVED_PAGES = new Map([...ADMIN_PAGES, ...PUBLIC_PAGES].map((page) => [page, `${page}.html`]));
 
 // index.html lido uma vez; o SEO e montado a cada requisicao com os dados
 // atuais da loja (nome, telefone, endereco, horarios).
@@ -102,8 +103,10 @@ function createApp() {
 
   app.get('/{*caminho}', limiters.pages, (req, res) => {
     const page = req.path.replace(/^\/+/, '').replace(/\.html$/, '');
-    if (ADMIN_PAGES.includes(page) || PUBLIC_PAGES.includes(page)) {
-      return res.sendFile(path.join(config.publicDir, `${page}.html`));
+    // O nome do arquivo vem da lista fixa, nunca do caminho pedido.
+    const file = SERVED_PAGES.get(page);
+    if (file) {
+      return res.sendFile(file, { root: config.publicDir });
     }
     return renderStorefront(req, res);
   });

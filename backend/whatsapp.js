@@ -175,7 +175,8 @@ async function notificarStatusPedido(order, { loja, baseUrl, env = process.env, 
     const corpo = corpoMensagem({ para, texto, order, config });
 
     if (config.modo === 'simulado') {
-      console.info(`[whatsapp:simulado] para ${para}: ${texto}`);
+      // Quebras de linha removidas: o nome do cliente nao pode forjar linhas no log.
+      console.info(`[whatsapp:simulado] para ${para}: ${String(texto).replace(/[\r\n]+/g, ' | ')}`);
       return { enviado: true, simulado: true };
     }
 
@@ -185,7 +186,7 @@ async function notificarStatusPedido(order, { loja, baseUrl, env = process.env, 
     const id = await enviarCloudApi(corpo, config, fetchImpl);
     return { enviado: true, simulado: false, id };
   } catch (error) {
-    console.warn(`[whatsapp] Aviso do pedido ${order?.order_code || order?.id} nao enviado: ${error.message}`);
+    console.warn(`[whatsapp] Aviso do pedido ${String(order?.order_code || order?.id).replace(/[\r\n]/g, ' ')} nao enviado: ${String(error.message).replace(/[\r\n]/g, ' ')}`);
     return { enviado: false, motivo: 'falha no envio' };
   }
 }

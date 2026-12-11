@@ -57,6 +57,11 @@ function limparToque(raw) {
   };
 }
 
+// O host e o dominio ou um subdominio dele ("evilinstagram.com" nao conta).
+function isDomain(host, domain) {
+  return host === domain || host.endsWith(`.${domain}`);
+}
+
 // A ordem importa: clique pago vence o utm_source digitado a mao.
 function canalDoToque(toque, referrerHost) {
   const fonte = (toque.utm_source || '').toLowerCase();
@@ -73,10 +78,10 @@ function canalDoToque(toque, referrerHost) {
   if (fonte === 'indicacao' || meio === 'referral') return 'INDICACAO';
 
   const host = (referrerHost || '').toLowerCase();
-  if (host.endsWith('instagram.com')) return 'INSTAGRAM';
-  if (host.endsWith('facebook.com')) return 'FACEBOOK';
-  if (host.includes('whatsapp') || host === 'wa.me' || host.endsWith('l.wl.co')) return 'WHATSAPP';
-  if (host.includes('google.')) return 'GOOGLE';
+  if (isDomain(host, 'instagram.com')) return 'INSTAGRAM';
+  if (isDomain(host, 'facebook.com')) return 'FACEBOOK';
+  if (isDomain(host, 'whatsapp.com') || isDomain(host, 'wa.me') || isDomain(host, 'l.wl.co')) return 'WHATSAPP';
+  if (/(^|\.)google\.(com|com\.br|[a-z]{2})$/.test(host)) return 'GOOGLE';
 
   return fonte ? 'OUTRO' : 'SITE';
 }

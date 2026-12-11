@@ -93,6 +93,9 @@ test('origem: canal decidido pelos parametros e pelo referrer', () => {
   assert.equal(canalDoToque({ utm_source: 'ifood' }), 'IFOOD');
   assert.equal(canalDoToque({}, 'www.google.com.br'), 'GOOGLE');
   assert.equal(canalDoToque({}, 'l.instagram.com'), 'INSTAGRAM');
+  assert.equal(canalDoToque({}, 'eviinstagram.com'), 'SITE');
+  assert.equal(canalDoToque({}, 'www.google.com.evil.io'), 'SITE');
+  assert.equal(canalDoToque({}, 'l.wl.co'), 'WHATSAPP');
   assert.equal(canalDoToque({ utm_source: 'panfleto' }), 'OUTRO');
   assert.equal(canalDoToque({}), 'SITE');
 
