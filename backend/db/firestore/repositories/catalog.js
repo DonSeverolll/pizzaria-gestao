@@ -44,7 +44,7 @@ async function createProduct(product) {
     // preco ja leem esse formato.
     size_prices: product.sizePrices ? JSON.stringify(product.sizePrices) : null,
     active: 1,
-    allow_extras: product.allowExtras === false ? 0 : 1,
+    allow_extras: product.allowExtras === true ? 1 : 0,
   }));
   return { id, changes: 1 };
 }

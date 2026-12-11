@@ -254,12 +254,17 @@ test('produto sem adicionais: pizza doce mostra so a descricao e ignora adiciona
   assert.equal(doce.status, 201);
   const salgada = await api('POST', '/api/products', {
     token: ownerToken,
-    body: { name: 'Pizza Salgada Teste', category: 'Pizzas Salgadas e Doces', price: 40, description: 'calabresa' },
+    body: { name: 'Pizza Salgada Teste', category: 'Pizzas Salgadas e Doces', price: 40, description: 'calabresa', allowExtras: true },
+  });
+  const nova = await api('POST', '/api/products', {
+    token: ownerToken,
+    body: { name: 'Pizza Nova Teste', category: 'Pizzas Salgadas e Doces', price: 30, description: 'sem escolher' },
   });
 
   const menu = (await api('GET', '/api/menu')).data;
   assert.equal(Number(menu.find((item) => item.id === doce.data.id).allow_extras), 0);
   assert.equal(Number(menu.find((item) => item.id === salgada.data.id).allow_extras), 1);
+  assert.equal(Number(menu.find((item) => item.id === nova.data.id).allow_extras), 0, 'produto novo nasce sem adicionais');
 
   const pedido = await api('POST', '/api/orders', {
     body: {
@@ -283,6 +288,7 @@ test('produto sem adicionais: pizza doce mostra so a descricao e ignora adiciona
 
   await api('DELETE', `/api/products/${doce.data.id}`, { token: ownerToken });
   await api('DELETE', `/api/products/${salgada.data.id}`, { token: ownerToken });
+  await api('DELETE', `/api/products/${nova.data.id}`, { token: ownerToken });
   await api('DELETE', `/api/admin/extras/${extra.data.id}`, { token: ownerToken });
 });
 

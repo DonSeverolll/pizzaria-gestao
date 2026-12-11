@@ -18,7 +18,7 @@ async function createProduct(product) {
       product.doughType || '',
       product.measure || '',
       product.sizePrices ? JSON.stringify(product.sizePrices) : null,
-      product.allowExtras === false ? 0 : 1,
+      product.allowExtras === true ? 1 : 0,
     ]
   );
 }
