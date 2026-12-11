@@ -69,6 +69,12 @@ const limiters = {
     max: 30,
     message: 'Muitas consultas de pedido. Aguarde um minuto.',
   }),
+  // Webhooks da Meta: lotes legitimos chegam em rajadas; o limite so barra abuso.
+  webhooks: rateLimit({
+    windowMs: 60 * 1000,
+    max: 600,
+    message: 'Muitas requisições.',
+  }),
   // Paginas do site servidas do disco: limite folgado, so contra abuso.
   pages: rateLimit({
     windowMs: 60 * 1000,

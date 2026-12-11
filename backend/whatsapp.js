@@ -191,7 +191,26 @@ async function notificarStatusPedido(order, { loja, baseUrl, env = process.env, 
   }
 }
 
+/**
+ * Resposta livre da Central de Atendimento. Lanca erro com mensagem clara
+ * (a tela mostra). Retorna { id, simulado }.
+ */
+async function enviarTexto(para, texto, { env = process.env, fetchImpl = fetch } = {}) {
+  const config = configuracao(env);
+  if (!config.modo) {
+    throw new Error('Envio desligado: defina WHATSAPP_PROVIDER=meta (ou simulado para testar).');
+  }
+  if (config.modo === 'simulado') {
+    return { id: `sim-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, simulado: true };
+  }
+  const faltando = pendencias(config);
+  if (faltando.length) throw new Error(`Falta configurar ${faltando.join(', ')}.`);
+  const corpo = { messaging_product: 'whatsapp', recipient_type: 'individual', to: para, type: 'text', text: { body: texto, preview_url: true } };
+  return { id: await enviarCloudApi(corpo, config, fetchImpl), simulado: false };
+}
+
 module.exports = {
+  enviarTexto,
   STATUS_LABELS,
   STATUS_MESSAGES,
   NOTIFY_STATUSES,

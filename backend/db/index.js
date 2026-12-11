@@ -34,6 +34,7 @@ function sqlLayer() {
     ...require('./repositories/cash'),
     ...require('./repositories/inventory'),
     ...require('./repositories/reports'),
+    ...require('./repositories/tools'),
   };
 }
 

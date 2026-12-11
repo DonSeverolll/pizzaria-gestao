@@ -592,6 +592,189 @@ test('modo dev: conta unica, invisivel para os outros e libera ou bloqueia areas
 // ---------------------------------------------------------------------------
 // Regressoes de seguranca (achados da revisao de seguranca).
 
+// Ferramentas trazidas do painel do flat: Central de Atendimento, retorno por
+// anuncio, SEO e log do sistema.
+test('atendimento: webhook assinado, simulador, resposta e pedidos do cliente', async () => {
+  const crypto = require('node:crypto');
+  process.env.WHATSAPP_VERIFY_TOKEN = 'token-de-verificacao';
+  process.env.WHATSAPP_APP_SECRET = 'segredo-do-app';
+  process.env.WHATSAPP_PROVIDER = 'simulado';
+  try {
+    // Verificacao da URL pela Meta.
+    const ok = await api('GET', '/api/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=token-de-verificacao&hub.challenge=12345');
+    assert.equal(ok.status, 200);
+    assert.equal(ok.data, 12345);
+    assert.equal((await api('GET', '/api/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=errado&hub.challenge=1')).status, 403);
+
+    // Cliente com pedido anterior pelo telefone digitado no site.
+    const menu = (await api('GET', '/api/menu')).data;
+    const order = await api('POST', '/api/orders', {
+      body: { customerName: 'Rita Atendimento', customerPhone: '(81) 97777-1234', orderMode: 'retirada', items: [{ productId: menu[0].id }] },
+    });
+    assert.equal(order.status, 201);
+
+    const payload = {
+      object: 'whatsapp_business_account',
+      entry: [{ changes: [{ field: 'messages', value: {
+        contacts: [{ wa_id: '5581977771234', profile: { name: 'Rita' } }],
+        messages: [{ from: '5581977771234', id: 'wamid.TESTE1', timestamp: String(Math.floor(Date.now() / 1000)), type: 'text', text: { body: 'Oi, meu pedido já saiu?' },
+          referral: { source_type: 'ad', source_id: '1234567890', headline: 'Promo de sexta' } }],
+      } }] }],
+    };
+    const raw = JSON.stringify(payload);
+    const assinatura = `sha256=${crypto.createHmac('sha256', 'segredo-do-app').update(raw).digest('hex')}`;
+    const post = (headers) => fetch(`${baseUrl}/api/webhooks/whatsapp`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: raw });
+
+    assert.equal((await post({ 'X-Hub-Signature-256': 'sha256=000' })).status, 401);
+    const recebido = await (await post({ 'X-Hub-Signature-256': assinatura })).json();
+    assert.equal(recebido.mensagens, 1);
+    // A Meta reenvia o mesmo lote: nada duplica.
+    const repetido = await (await post({ 'X-Hub-Signature-256': assinatura })).json();
+    assert.equal(repetido.duplicadas, 1);
+
+    // Cozinha nao entra na central; caixa entra.
+    await api('POST', '/api/admin/users', { token: ownerToken, body: { username: 'cozinha-atd', password: 'senha-cozinha', role: 'cozinha' } });
+    await api('POST', '/api/admin/users', { token: ownerToken, body: { username: 'caixa-atd', password: 'senha-caixa1', role: 'caixa' } });
+    assert.equal((await api('GET', '/api/atendimento/conversas', { token: await login('cozinha-atd', 'senha-cozinha') })).status, 403);
+    const caixaToken = await login('caixa-atd', 'senha-caixa1');
+
+    const lista = await api('GET', '/api/atendimento/conversas', { token: caixaToken });
+    assert.equal(lista.status, 200);
+    const conversa = lista.data.conversas.find((c) => c.waId === '5581977771234');
+    assert.ok(conversa, 'conversa criada pelo webhook');
+    assert.equal(conversa.nome, 'Rita');
+    assert.equal(conversa.naoLidas, 1);
+    assert.equal(conversa.anuncio.adId, '1234567890');
+
+    const aberta = await api('GET', `/api/atendimento/conversas/${conversa.id}`, { token: caixaToken });
+    assert.equal(aberta.data.mensagens.length, 1);
+    assert.equal(aberta.data.conversa.janelaAberta, true);
+    assert.ok(aberta.data.pedidos.some((p) => p.codigo === order.data.order.order_code), 'pedido achado pelo telefone');
+
+    const resposta = await api('POST', `/api/atendimento/conversas/${conversa.id}/mensagens`, { token: caixaToken, body: { texto: 'Saiu sim! Chega em 20 minutos.' } });
+    assert.equal(resposta.status, 201);
+    assert.equal(resposta.data.simulado, true);
+    assert.equal((await api('POST', `/api/atendimento/conversas/${conversa.id}/mensagens`, { token: caixaToken, body: { texto: '  ' } })).status, 400);
+
+    // Status da Meta so avanca: "lida" antes de "entregue" fica "lida".
+    const db = require('../backend/db');
+    const enviada = (await db.listChatMessages(conversa.id)).find((m) => m.direction === 'saida');
+    assert.equal(await db.updateMessageStatus(enviada.wa_message_id, 'lida'), true);
+    assert.equal(await db.updateMessageStatus(enviada.wa_message_id, 'entregue'), false);
+
+    const depois = (await api('GET', '/api/atendimento/conversas', { token: caixaToken })).data.conversas.find((c) => c.id === conversa.id);
+    assert.equal(depois.naoLidas, 0);
+    assert.equal(depois.ultimaDirecao, 'saida');
+
+    // Simulador (fora de producao) cria conversa nova.
+    const simulada = await api('POST', '/api/atendimento/simular', { token: caixaToken, body: { nome: 'Teste', telefone: '81988880000', texto: 'Tem borda recheada?' } });
+    assert.equal(simulada.status, 201);
+    assert.ok(simulada.data.conversaId);
+  } finally {
+    delete process.env.WHATSAPP_VERIFY_TOKEN;
+    delete process.env.WHATSAPP_APP_SECRET;
+    delete process.env.WHATSAPP_PROVIDER;
+  }
+});
+
+test('retorno por anuncio: gasto lancado cruzado com os pedidos da campanha', async () => {
+  const menu = (await api('GET', '/api/menu')).data;
+  const created = await api('POST', '/api/orders', {
+    body: {
+      customerName: 'Cliente Anuncio',
+      customerPhone: '81955554444',
+      orderMode: 'retirada',
+      items: [{ productId: menu[0].id, quantity: 2 }],
+      attribution: { utm_source: 'google', utm_medium: 'cpc', utm_campaign: 'Pizza Recife' },
+    },
+  });
+  assert.equal(created.status, 201);
+  const total = created.data.resumo.total;
+
+  const hoje = new Date().toISOString().slice(0, 10);
+  assert.equal((await api('POST', '/api/marketing/gastos', { token: ownerToken, body: { dia: hoje, fonte: 'meta', campanha: 'x', gasto: 1 } })).status, 400);
+  const lancado = await api('POST', '/api/marketing/gastos', { token: ownerToken, body: { dia: hoje, fonte: 'google', campanha: 'pizza-recife', gasto: 20 } });
+  assert.equal(lancado.status, 201);
+
+  const retorno = await api('GET', '/api/marketing/retorno?dias=7', { token: ownerToken });
+  assert.equal(retorno.status, 200);
+  const campanha = retorno.data.campanhas.find((c) => c.chave === 'pizza-recife');
+  assert.ok(campanha, 'campanha cruzada pelo nome normalizado');
+  assert.equal(campanha.gasto, 20);
+  assert.equal(campanha.pedidos, 1);
+  assert.equal(campanha.faturamento, total);
+  assert.equal(campanha.retorno, Math.round((total / 20) * 100) / 100);
+  assert.equal(retorno.data.meta.configurado, false);
+  assert.equal((await api('POST', '/api/marketing/sincronizar', { token: ownerToken, body: {} })).status, 400);
+
+  const lancamento = retorno.data.lancamentos.find((l) => l.campanha === 'pizza-recife');
+  assert.equal((await api('DELETE', `/api/marketing/gastos/${lancamento.id}`, { token: ownerToken })).status, 200);
+  assert.equal((await api('DELETE', `/api/marketing/gastos/${lancamento.id}`, { token: ownerToken })).status, 404);
+});
+
+test('seo: passos marcados, visita do Google e tag de verificacao', async () => {
+  process.env.GOOGLE_SITE_VERIFICATION = 'abcDEF1234567890_xyz';
+  try {
+    const home = await api('GET', '/');
+    assert.match(home.data, /<meta name="google-site-verification" content="abcDEF1234567890_xyz" \/>/);
+
+    const sitemap = await api('GET', '/sitemap.xml', { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' } });
+    assert.equal(sitemap.status, 200);
+
+    assert.equal((await api('POST', '/api/seo/passos', { token: ownerToken, body: { passo: 'inexistente', feito: true } })).status, 400);
+    assert.equal((await api('POST', '/api/seo/passos', { token: ownerToken, body: { passo: 'perfil_empresa', feito: true } })).status, 200);
+
+    const estado = await api('GET', '/api/seo', { token: ownerToken });
+    assert.equal(estado.status, 200);
+    const perfil = estado.data.passos.find((p) => p.id === 'perfil_empresa');
+    assert.equal(perfil.feito, true);
+    assert.equal(perfil.origem, 'manual');
+    assert.equal(estado.data.passos.find((p) => p.id === 'search_console').origem, 'automatico');
+    const visita = estado.data.visitas.find((v) => v.caminho === '/sitemap.xml');
+    assert.equal(visita.robo, 'Googlebot');
+    assert.equal(visita.visitas30d, 1);
+    assert.equal(estado.data.passos.find((p) => p.id === 'sitemap').feito, true, 'robo leu o sitemap');
+  } finally {
+    delete process.env.GOOGLE_SITE_VERIFICATION;
+  }
+});
+
+test('log do sistema: registra as acoes, so o dono ve e esconde a conta Dev', async () => {
+  const db = require('../backend/db');
+  const { user: dev } = await db.setDevAccount({ username: 'dev-log', name: 'Dev Log', password: 'senha-dev-log-1234' });
+  const devToken = await login('dev-log', 'senha-dev-log-1234');
+  // Acao feita pela conta Dev.
+  await api('POST', '/api/seo/passos', { token: devToken, body: { passo: 'instagram', feito: true } });
+  await api('POST', '/api/auth/login', { body: { username: 'admin', password: 'errada' } });
+
+  const log = await api('GET', '/api/log?limite=300', { token: ownerToken });
+  assert.equal(log.status, 200);
+  const acoes = log.data.eventos.map((e) => e.acao);
+  for (const esperado of ['LOGIN', 'LOGIN_FALHOU', 'PEDIDO_CRIADO', 'PEDIDO_STATUS', 'LOJA_CONFIG', 'FUNCIONARIO_CRIADO', 'WHATSAPP_RECEBIDA', 'WHATSAPP_ENVIADA', 'ANUNCIO_GASTO', 'SEO_PASSO_FEITO']) {
+    assert.ok(acoes.includes(esperado), `log tem ${esperado}`);
+  }
+  assert.ok(!log.data.eventos.some((e) => e.quem === 'Dev Log'), 'acoes da conta Dev ficam escondidas');
+
+  const devLog = await api('GET', '/api/log?limite=300', { token: devToken });
+  assert.ok(devLog.data.eventos.some((e) => e.quem === 'Dev Log'), 'a conta Dev ve as proprias acoes');
+
+  const filtrado = await api('GET', '/api/log?acao=LOGIN_FALHOU', { token: ownerToken });
+  assert.ok(filtrado.data.eventos.length >= 1);
+  assert.ok(filtrado.data.eventos.every((e) => e.acao === 'LOGIN_FALHOU'));
+
+  const pagina1 = await api('GET', '/api/log?limite=3', { token: ownerToken });
+  assert.equal(pagina1.data.eventos.length, 3);
+  assert.ok(pagina1.data.proximo);
+  const pagina2 = await api('GET', `/api/log?limite=3&antesDe=${pagina1.data.proximo}`, { token: ownerToken });
+  assert.ok(pagina2.data.eventos.every((e) => e.id < pagina1.data.proximo));
+
+  await api('POST', '/api/admin/users', { token: ownerToken, body: { username: 'gerente-log', password: 'senha-gerente', role: 'gerente' } });
+  const gerenteToken = await login('gerente-log', 'senha-gerente');
+  assert.equal((await api('GET', '/api/log', { token: gerenteToken })).status, 403);
+  assert.equal((await api('GET', '/api/marketing/retorno', { token: gerenteToken })).status, 200);
+  assert.ok(dev.id);
+});
+
 test('seguranca: cabecalhos e rotas desconhecidas', async () => {
   const { headers } = await api('GET', '/api/health');
   assert.match(headers.get('content-security-policy'), /script-src 'self'/);

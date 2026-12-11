@@ -7,6 +7,7 @@ const db = require('../db');
 const { authMiddleware, requireDev, ROLE_PERMISSIONS, ROLE_LABELS, PANEL_AREAS, AREA_KEYS, OWNER_AREAS, parseBlockedAreas, isOwner } = require('../auth');
 const { handle, badRequest, notFound } = require('../http/errors');
 const { positiveId } = require('../http/validation');
+const { registrar } = require('../services/audit');
 
 const router = express.Router();
 
@@ -61,7 +62,9 @@ router.put(
     // Ordem fixa e so areas que o perfil tem.
     const allowed = roleAreas(target.role);
     const blocked = AREA_KEYS.filter((area) => requested.includes(area) && allowed.includes(area));
-    res.json(describe(await db.setUserBlockedAreas(id, blocked)));
+    const saved = await db.setUserBlockedAreas(id, blocked);
+    await registrar(req, 'DEV_AREAS', { entityType: 'funcionario', entityId: id, summary: `${target.username}: ${blocked.length ? `bloqueado ${blocked.join(', ')}` : 'acesso completo'}` });
+    res.json(describe(saved));
   })
 );
 

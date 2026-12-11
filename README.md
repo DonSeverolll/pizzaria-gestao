@@ -21,6 +21,10 @@ pizzaria:
 | **Origem dos pedidos**: Instagram, anúncio Meta/Google, Google orgânico, direto, balcão (UTM, gclid, fbclid e site de origem) | pedidos e dashboard | nada; use links com `?utm_source=instagram` nas campanhas |
 | **SEO**: dados estruturados de restaurante (schema.org), Open Graph, `robots.txt` e `sitemap.xml`, tudo a partir do cadastro da loja | `/`, `/robots.txt`, `/sitemap.xml` | `PUBLIC_BASE_URL` |
 | **Pronto para vender?** diagnóstico do que falta configurar (Pix, cartão, fotos, WhatsApp, banco, segredos) | painel › Configurações (dono) | nada |
+| **Central de Atendimento**: conversas do WhatsApp no painel, resposta pela equipe, pedidos do cliente ao lado, aviso de janela de 24h, marca de "veio de anúncio" e simulador para treinar | painel › Atendimento | `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET` e webhook na Meta; para responder, `WHATSAPP_PROVIDER=meta` |
+| **Retorno por anúncio**: gasto de cada campanha (Meta automático ou lançado à mão) cruzado com pedidos e faturamento: retorno (ROAS) e custo por pedido | painel › Retorno por anúncio | opcional `META_ADS_ACCESS_TOKEN` e `META_AD_ACCOUNT_ID`; links com `utm_campaign` |
+| **SEO e Google**: o que o site publica, passos no Google (Search Console, Perfil da Empresa…) marcados pela equipe e quando o robô do Google passou | painel › SEO e Google | opcional `GOOGLE_SITE_VERIFICATION` |
+| **Log do sistema**: quem fez o quê e quando (logins, pedidos, preços, caixa, funcionários, configurações, WhatsApp) | painel › Log do sistema (dono) | nada |
 
 **Modo Dev** (trazido do Flat Carneiros): uma única conta Dev vê todas as
 áreas e é a única que libera ou bloqueia áreas do painel para cada conta

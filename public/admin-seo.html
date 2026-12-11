@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SEO e Google - PL Pizza</title>
+    <meta name="robots" content="noindex" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="/theme.js"></script>
+    <script src="/admin-shell.js" defer></script>
+  </head>
+  <body class="admin-v2">
+    <div class="admin-page">
+      <button id="adminMenuToggle" class="admin-menu-toggle" type="button" aria-expanded="false" aria-label="Abrir menu administrativo">
+        ☰
+      </button>
+
+      <aside id="adminSidebar" class="admin-sidebar open" data-active="seo"></aside>
+
+      <main class="admin-content">
+        <header class="admin-header">
+          <div>
+            <span class="eyebrow">SEO</span>
+            <h1 style="margin: 0;">Aparecer no Google</h1>
+          </div>
+          <a href="/admin" class="button ghost">Voltar</a>
+        </header>
+
+        <section class="admin-card">
+          <h3 style="margin-top: 0;">O que o site já mostra para o Google</h3>
+          <ul id="seoPublicado" class="diag-list"></ul>
+        </section>
+        <section class="admin-card">
+          <h3 style="margin-top: 0;">Passos fora do site</h3>
+          <p class="muted-text">Marque cada passo quando fizer. Fica registrado quem marcou e quando. Alguns passos o próprio site comprova sozinho.</p>
+          <p id="seoMensagem" class="form-message" aria-live="polite"></p>
+          <ul id="seoPassos" class="seo-passos"></ul>
+        </section>
+        <section class="admin-card">
+          <h3 style="margin-top: 0;">Quando o robô do Google passou</h3>
+          <div class="table-wrap">
+            <table class="mkt-tabela">
+              <thead><tr><th>Página</th><th>Última visita</th><th>Robô</th><th>Visitas em 30 dias</th></tr></thead>
+              <tbody id="seoVisitas"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="/js/core.js"></script>
+    <script src="/admin-seo.js"></script>
+  </body>
+</html>

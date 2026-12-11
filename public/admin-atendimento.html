@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Atendimento - PL Pizza</title>
+    <meta name="robots" content="noindex" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="/theme.js"></script>
+    <script src="/admin-shell.js" defer></script>
+  </head>
+  <body class="admin-v2">
+    <div class="admin-page">
+      <button id="adminMenuToggle" class="admin-menu-toggle" type="button" aria-expanded="false" aria-label="Abrir menu administrativo">
+        ☰
+      </button>
+
+      <aside id="adminSidebar" class="admin-sidebar open" data-active="atendimento"></aside>
+
+      <main class="admin-content">
+        <header class="admin-header">
+          <div>
+            <span class="eyebrow">Atendimento</span>
+            <h1 style="margin: 0;">Central do WhatsApp</h1>
+          </div>
+          <a href="/admin" class="button ghost">Voltar</a>
+        </header>
+
+        <p id="atdAviso" class="atd-aviso hidden" aria-live="polite"></p>
+        <section class="atd">
+          <aside class="admin-card atd-lista">
+            <div class="atd-lista__head">
+              <strong>Conversas</strong>
+              <button id="atdSimularAbrir" class="inline-button hidden" type="button">Simular mensagem</button>
+            </div>
+            <form id="atdSimular" class="atd-simular hidden">
+              <input name="nome" type="text" placeholder="Nome do cliente" maxlength="80" />
+              <input name="telefone" type="tel" placeholder="Celular com DDD" required />
+              <input name="texto" type="text" placeholder="Mensagem" required maxlength="1000" />
+              <button class="button primary" type="submit">Receber</button>
+            </form>
+            <ul id="atdConversas" class="atd-conversas" aria-label="Conversas"></ul>
+          </aside>
+          <section class="admin-card atd-chat" aria-live="polite">
+            <div id="atdVazio" class="atd-vazio">Escolha uma conversa à esquerda.</div>
+            <div id="atdConversa" class="atd-conversa hidden">
+              <header class="atd-chat__head">
+                <div>
+                  <strong id="atdNome"></strong>
+                  <small id="atdTelefone" class="muted-text"></small>
+                </div>
+                <a id="atdAbrirWhats" class="inline-button" target="_blank" rel="noreferrer" href="#">Abrir no WhatsApp</a>
+              </header>
+              <p id="atdJanela" class="atd-janela hidden"></p>
+              <ol id="atdMensagens" class="atd-mensagens"></ol>
+              <form id="atdResposta" class="atd-resposta">
+                <textarea name="texto" rows="2" placeholder="Escreva a resposta…" maxlength="4096" required></textarea>
+                <button class="button primary" type="submit">Enviar</button>
+              </form>
+              <p id="atdMensagem" class="form-message" aria-live="polite"></p>
+            </div>
+          </section>
+          <aside class="admin-card atd-ficha">
+            <strong>Pedidos deste cliente</strong>
+            <ul id="atdPedidos" class="atd-pedidos"><li class="muted-text">Abra uma conversa.</li></ul>
+          </aside>
+        </section>
+      </main>
+    </div>
+
+    <script src="/js/core.js"></script>
+    <script src="/admin-atendimento.js"></script>
+  </body>
+</html>

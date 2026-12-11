@@ -24,6 +24,7 @@ const { limiters } = require('../http/security');
 const { cleanText, positiveId } = require('../http/validation');
 const { prepareOrderFromRequest, assertStoreOpen } = require('../services/checkout');
 const { avisarClienteDoStatus } = require('../services/notifications');
+const { registrar } = require('../services/audit');
 
 const router = express.Router();
 
@@ -89,6 +90,9 @@ router.patch(
     // Aviso automatico ao cliente pelo WhatsApp (quando configurado). Nunca
     // impede a mudanca de status; o resultado aparece no painel.
     const whatsapp = current.status !== status ? await avisarClienteDoStatus(req, order) : { enviado: false, motivo: 'sem mudança' };
+    if (current.status !== status) {
+      await registrar(req, 'PEDIDO_STATUS', { entityType: 'pedido', entityId: id, summary: `${order.order_code}: ${current.status} → ${status}` });
+    }
     res.json({ ...order, whatsapp });
   })
 );
@@ -117,6 +121,7 @@ router.post(
   handle('Erro ao criar pedido.', async (req, res) => {
     const { priced, orderBase } = await prepareOrderFromRequest(req);
     const order = await createOrder({ ...orderBase, paymentMethod: 'dinheiro' });
+    await registrar(req, 'PEDIDO_CRIADO', { entityType: 'pedido', entityId: order.id, summary: `${order.order_code} · R$ ${Number(order.total_value || priced.total).toFixed(2)}`, actorName: req.user?.name || req.user?.username || 'Site' });
     res.status(201).json({ order, resumo: priced });
   })
 );
@@ -159,6 +164,7 @@ router.post(
       });
     }
 
+    await registrar(req, 'VENDA_PDV', { entityType: 'pedido', entityId: order.id, summary: `${order.order_code} · R$ ${Number(priced.total).toFixed(2)} · ${metodo}` });
     res.status(201).json({ order, resumo: priced, lancadoNoCaixa: Boolean(cashMovement) });
   })
 );

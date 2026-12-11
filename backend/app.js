@@ -11,6 +11,7 @@ const { securityHeaders, limiters } = require('./http/security');
 const { errorHandler } = require('./http/errors');
 const { injectSeo, robotsTxt, sitemapXml } = require('./services/seo');
 const { renderVitrine } = require('./services/vitrine');
+const { roboDoGoogle, registrarVisitaDoGoogle, PAGINAS: SEO_PAGES } = require('./services/seo-painel');
 const { publicBaseUrl } = require('./services/urls');
 
 // Paginas do painel servidas tambem sem a extensao .html.
@@ -26,6 +27,10 @@ const ADMIN_PAGES = [
   'admin-pdv',
   'admin-funcionarios',
   'admin-dev',
+  'admin-atendimento',
+  'admin-marketing',
+  'admin-seo',
+  'admin-log',
 ];
 
 // Paginas publicas alem da loja.
@@ -66,7 +71,15 @@ function createApp() {
   }
 
   app.use(securityHeaders);
-  app.use(express.json({ limit: '1mb' }));
+  app.use(
+    express.json({
+      limit: '1mb',
+      // O webhook do WhatsApp confere a assinatura da Meta sobre o corpo CRU.
+      verify: (req, res, buf) => {
+        if (req.originalUrl.startsWith('/api/webhooks/')) req.rawBody = buf.toString('utf8');
+      },
+    })
+  );
   // Express 5 deixa req.body indefinido quando nao ha corpo; as rotas
   // esperam um objeto.
   app.use((req, res, next) => {
@@ -88,10 +101,21 @@ function createApp() {
   app.use('/api', require('./routes/catalog'));
   app.use('/api', require('./routes/admin'));
   app.use('/api', require('./routes/dev'));
+  app.use('/api', require('./routes/tools'));
 
   // Rota de API inexistente responde JSON, nunca o HTML do site.
   app.use('/api', (req, res) => {
     res.status(404).json({ message: 'Rota não encontrada.' });
+  });
+
+  // Visitas do robo do Google as paginas publicas (tela de SEO). So quem se
+  // apresenta como Googlebot passa pela gravacao; o resto segue direto.
+  const trackedPaths = new Set(SEO_PAGES.map((page) => page.caminho));
+  app.use(async (req, res, next) => {
+    if (req.method === 'GET' && trackedPaths.has(req.path) && roboDoGoogle(req.get('user-agent'))) {
+      await registrarVisitaDoGoogle(req.path, req.get('user-agent'));
+    }
+    next();
   });
 
   app.get('/robots.txt', (req, res) => {
