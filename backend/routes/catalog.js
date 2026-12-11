@@ -16,6 +16,7 @@ const { authMiddleware, requirePermission } = require('../auth');
 const { uploadImage } = require('../storage');
 const { handle, badRequest, notFound } = require('../http/errors');
 const { cleanImageRef, positiveId } = require('../http/validation');
+const { registrar } = require('../services/audit');
 
 const router = express.Router();
 
@@ -65,6 +66,7 @@ router.post(
     }
 
     const result = await createProduct(product);
+    await registrar(req, 'PRODUTO_CRIADO', { entityType: 'produto', entityId: result.id, summary: `${product.name} · R$ ${Number(product.price).toFixed(2)}` });
     res.status(201).json({ id: result.id, ...product });
   })
 );
@@ -91,6 +93,7 @@ router.patch(
     if (!updated) {
       throw notFound('Produto não encontrado.');
     }
+    await registrar(req, 'PRODUTO_EDITADO', { entityType: 'produto', entityId: id, summary: updated.name || product.name });
     res.json(updated);
   })
 );
@@ -100,6 +103,7 @@ router.delete(
   ...canEditCatalog,
   handle('Erro ao excluir produto.', async (req, res) => {
     await deleteProduct(positiveId(req.params.id));
+    await registrar(req, 'PRODUTO_EXCLUIDO', { entityType: 'produto', entityId: positiveId(req.params.id) });
     res.status(204).end();
   })
 );

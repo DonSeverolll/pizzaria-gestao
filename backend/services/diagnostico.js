@@ -90,6 +90,19 @@ function diagnosticar({ provider, settings, env = process.env, isProduction = fa
     );
   }
 
+  // Central de Atendimento: recebe mensagens pelo webhook da Meta.
+  checks.push(
+    has('WHATSAPP_VERIFY_TOKEN', env) && has('WHATSAPP_APP_SECRET', env)
+      ? check('atendimento', 'Central de Atendimento', 'ok', 'Webhook do WhatsApp configurado: as mensagens chegam no painel.')
+      : check('atendimento', 'Central de Atendimento', 'aviso', 'Opcional: defina WHATSAPP_VERIFY_TOKEN e WHATSAPP_APP_SECRET e cadastre o webhook na Meta.')
+  );
+
+  checks.push(
+    has('META_ADS_ACCESS_TOKEN', env) && has('META_AD_ACCOUNT_ID', env)
+      ? check('anuncios', 'Gasto dos anúncios da Meta', 'ok', 'Sincronização do gasto ligada em Retorno por anúncio.')
+      : check('anuncios', 'Gasto dos anúncios da Meta', 'aviso', 'Opcional: META_ADS_ACCESS_TOKEN e META_AD_ACCOUNT_ID puxam o gasto sozinhos. Sem eles, lance o gasto à mão.')
+  );
+
   const pendentes = checks.filter((item) => item.status === 'pendente').length;
   return { pronto: pendentes === 0, pendentes, checks };
 }

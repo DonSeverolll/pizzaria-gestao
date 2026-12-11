@@ -61,8 +61,8 @@ function verifyToken(token) {
 const ROLE_PERMISSIONS = {
   dono: ['*'],
   admin: ['*'],
-  gerente: ['pedidos', 'pagamentos', 'pdv', 'produtos', 'estoque', 'lucro', 'crm', 'clientes', 'mesas', 'caixa'],
-  caixa: ['pedidos', 'pagamentos', 'pdv', 'caixa', 'clientes', 'crm', 'mesas'],
+  gerente: ['pedidos', 'pagamentos', 'pdv', 'produtos', 'estoque', 'lucro', 'crm', 'clientes', 'mesas', 'caixa', 'atendimento', 'marketing'],
+  caixa: ['pedidos', 'pagamentos', 'pdv', 'caixa', 'clientes', 'crm', 'mesas', 'atendimento'],
   cozinha: ['pedidos'],
 };
 
@@ -87,11 +87,14 @@ const PANEL_AREAS = {
   lucro: 'Lucro e faturamento',
   crm: 'CRM',
   clientes: 'Clientes',
+  atendimento: 'Atendimento (WhatsApp)',
+  marketing: 'Anúncios e SEO',
   funcionarios: 'Funcionários',
   config: 'Configurações',
+  log: 'Log do sistema',
 };
 const AREA_KEYS = Object.keys(PANEL_AREAS);
-const OWNER_AREAS = ['funcionarios', 'config'];
+const OWNER_AREAS = ['funcionarios', 'config', 'log'];
 
 function parseBlockedAreas(value) {
   if (Array.isArray(value)) return value.filter((area) => AREA_KEYS.includes(area));

@@ -39,6 +39,7 @@
 @import url('css/admin/responsive.css');       /* painel: responsivo */
 @import url('css/features/whatsapp.css');      /* vitrine: WhatsApp e acompanhamento do pedido */
 @import url('css/features/dashboard.css');     /* painel: dashboard e diagnostico */
+@import url('css/features/ferramentas.css');   /* painel: atendimento, anuncios, SEO e log */
 
 /* ----- Identidade v2 (redesign). Carregada por ultimo: sobrescreve o visual
    antigo sem mexer nos arquivos acima. A vitrine nova vale so dentro de

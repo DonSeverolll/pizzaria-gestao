@@ -16,6 +16,10 @@
     crm: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6.5 6.5 0 0 1 3.5 6"/>',
     lucro: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     funcionarios: '<rect x="4" y="3" width="16" height="18" rx="3"/><circle cx="12" cy="10" r="3"/><path d="M8 17a4 4 0 0 1 8 0"/>',
+    atendimento: '<path d="M4 18.5V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H8z"/><path d="M8 9h8M8 13h5"/>',
+    marketing: '<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/>',
+    seo: '<circle cx="11" cy="11" r="6.5"/><path d="m20.5 20.5-4.8-4.8M8.5 11h5M11 8.5v5"/>',
+    log: '<path d="M8 4h11M8 9h11M8 14h11M8 19h11"/><circle cx="4" cy="4" r="1"/><circle cx="4" cy="9" r="1"/><circle cx="4" cy="14" r="1"/><circle cx="4" cy="19" r="1"/>',
     dev: '<path d="m8 8-5 4 5 4M16 8l5 4-5 4M14 5l-4 14"/>',
     config: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   };
@@ -29,8 +33,12 @@
     { key: 'estoque', label: 'Estoque', href: '/admin-estoque.html', area: 'estoque' },
     { key: 'crm', label: 'CRM / Clientes', href: '/admin-crm.html', area: 'crm' },
     { key: 'lucro', label: 'Dashboard de Lucro', href: '/admin-lucro.html', area: 'lucro' },
+    { key: 'atendimento', label: 'Atendimento', href: '/admin-atendimento.html', area: 'atendimento' },
+    { key: 'marketing', label: 'Retorno por anúncio', href: '/admin-marketing.html', area: 'marketing' },
+    { key: 'seo', label: 'SEO e Google', href: '/admin-seo.html', area: 'marketing' },
     { key: 'funcionarios', label: 'Funcionários', href: '/admin-funcionarios.html', area: 'funcionarios', owner: true },
     { key: 'config', label: 'Configurações', href: '/admin-config.html', area: 'config', owner: true },
+    { key: 'log', label: 'Log do sistema', href: '/admin-log.html', area: 'log', owner: true },
     // So aparece para a conta Dev.
     { key: 'dev', label: 'Modo Dev', href: '/admin-dev.html', area: 'dev' },
   ];

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Log do sistema - PL Pizza</title>
+    <meta name="robots" content="noindex" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="/theme.js"></script>
+    <script src="/admin-shell.js" defer></script>
+  </head>
+  <body class="admin-v2">
+    <div class="admin-page">
+      <button id="adminMenuToggle" class="admin-menu-toggle" type="button" aria-expanded="false" aria-label="Abrir menu administrativo">
+        ☰
+      </button>
+
+      <aside id="adminSidebar" class="admin-sidebar open" data-active="log"></aside>
+
+      <main class="admin-content">
+        <header class="admin-header">
+          <div>
+            <span class="eyebrow">Log</span>
+            <h1 style="margin: 0;">Tudo que aconteceu</h1>
+          </div>
+          <a href="/admin" class="button ghost">Voltar</a>
+        </header>
+
+        <section class="admin-card">
+          <form id="logFiltros" class="log-filtros">
+            <select name="acao" aria-label="Tipo de ação"><option value="">Todas as ações</option></select>
+            <input name="autor" type="text" placeholder="Quem (nome exato)" maxlength="80" />
+            <button class="inline-button primary" type="submit">Filtrar</button>
+          </form>
+          <p id="logMensagem" class="muted-text" aria-live="polite"></p>
+          <div class="table-wrap">
+            <table class="mkt-tabela log-tabela">
+              <thead><tr><th>Quando</th><th>Quem</th><th>O quê</th><th>Detalhe</th></tr></thead>
+              <tbody id="logEventos"></tbody>
+            </table>
+          </div>
+          <button id="logMais" class="inline-button hidden" type="button">Carregar mais</button>
+        </section>
+      </main>
+    </div>
+
+    <script src="/js/core.js"></script>
+    <script src="/admin-log.js"></script>
+  </body>
+</html>

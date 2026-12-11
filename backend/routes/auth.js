@@ -7,6 +7,7 @@ const { signToken, authMiddleware, requireAuth, isOwner, effectivePermissions, R
 const { handle, badRequest, conflict, HttpError } = require('../http/errors');
 const { limiters } = require('../http/security');
 const { cleanText } = require('../http/validation');
+const { registrar } = require('../services/audit');
 
 const router = express.Router();
 
@@ -31,6 +32,7 @@ router.post(
     const staffUser = await getUserByUsername(username);
     if (staffUser) {
       if (!(await bcrypt.compare(password, staffUser.password_hash))) {
+        await registrar(null, 'LOGIN_FALHOU', { entityType: 'funcionario', entityId: staffUser.id, summary: staffUser.username, actorName: staffUser.username, metadata: Number(staffUser.is_dev) ? { porDev: true } : null });
         throw invalidCredentials();
       }
 
@@ -41,6 +43,11 @@ router.post(
       }
 
       const token = signToken({ ...staffUser, role, type: 'staff' });
+      await registrar({ user: { id: staffUser.id, name: staffUser.name || staffUser.username, isDev: Number(staffUser.is_dev) === 1 } }, 'LOGIN', {
+        entityType: 'funcionario',
+        entityId: staffUser.id,
+        summary: staffUser.username,
+      });
       return res.json({
         token,
         user: {

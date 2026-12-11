@@ -19,6 +19,7 @@ const { limiters } = require('../http/security');
 const { prepareOrderFromRequest } = require('../services/checkout');
 const { avisarClienteDoStatus } = require('../services/notifications');
 const { publicBaseUrl } = require('../services/urls');
+const { registrar } = require('../services/audit');
 
 const router = express.Router();
 
@@ -150,6 +151,7 @@ router.post('/payments/mercadopago/webhook', async (req, res) => {
       if (amountMatches && payment.currency_id === 'BRL') {
         // O Mercado Pago repete o aviso: so avisa o cliente na primeira vez.
         if (await markOrderPaid(order.id)) {
+          await registrar(null, 'PEDIDO_PAGO', { entityType: 'pedido', entityId: order.id, summary: `${order.order_code} · Mercado Pago`, actorName: 'Mercado Pago' });
           await avisarClienteDoStatus(req, order.id);
         }
       } else {

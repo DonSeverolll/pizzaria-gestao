@@ -9,6 +9,7 @@ const { buildDashboard, queryRange } = require('../services/dashboard');
 const { diagnosticar } = require('../services/diagnostico');
 const { handle, badRequest, notFound, conflict } = require('../http/errors');
 const { cleanText, positiveId } = require('../http/validation');
+const { registrar } = require('../services/audit');
 
 const router = express.Router();
 
@@ -110,7 +111,9 @@ router.post(
       throw conflict('Já existe um funcionário com esse usuário.');
     }
 
-    res.status(201).json(await db.createStaffUser({ username, password: String(password), name, role }));
+    const created = await db.createStaffUser({ username, password: String(password), name, role });
+    await registrar(req, 'FUNCIONARIO_CRIADO', { entityType: 'funcionario', entityId: created?.id, summary: `${username} · ${ROLE_LABELS[role] || role}` });
+    res.status(201).json(created);
   })
 );
 
@@ -140,7 +143,9 @@ router.patch(
       throw conflict('Este é o último dono: promova outro antes de mudar o perfil dele.');
     }
 
-    res.json(await db.updateStaffUser(id, { name, role, password: password ? String(password) : undefined }));
+    const updatedUser = await db.updateStaffUser(id, { name, role, password: password ? String(password) : undefined });
+    await registrar(req, 'FUNCIONARIO_EDITADO', { entityType: 'funcionario', entityId: id, summary: `${updatedUser?.username || id}${password ? ' · senha trocada' : ''}` });
+    res.json(updatedUser);
   })
 );
 
@@ -165,6 +170,7 @@ router.delete(
     }
 
     await db.deleteStaffUser(id);
+    await registrar(req, 'FUNCIONARIO_EXCLUIDO', { entityType: 'funcionario', entityId: id, summary: target.username });
     res.status(204).end();
   })
 );
@@ -219,6 +225,7 @@ router.patch(
     if (!table) {
       throw notFound('Mesa não encontrada.');
     }
+    await registrar(req, 'MESA_STATUS', { entityType: 'mesa', entityId: id, summary: `${table.name}: ${status}` });
     res.json(table);
   })
 );
@@ -259,7 +266,9 @@ router.post(
         throw badRequest(`Texto muito longo (máximo de ${max} caracteres).`);
       }
     }
-    res.json(withIsOpen(await db.saveStoreSettings(body)));
+    const savedSettings = await db.saveStoreSettings(body);
+    await registrar(req, 'LOJA_CONFIG', { entityType: 'loja', summary: savedSettings?.is_open !== undefined ? (Number(savedSettings.is_open) ? 'Loja aberta' : 'Loja fechada') : null });
+    res.json(withIsOpen(savedSettings));
   })
 );
 
@@ -287,7 +296,9 @@ router.post(
     if (!valid) {
       throw badRequest('Horários inválidos.');
     }
-    res.json(await db.saveStoreHours(hours));
+    const savedHours = await db.saveStoreHours(hours);
+    await registrar(req, 'LOJA_HORARIOS', { entityType: 'loja', summary: `${hours.filter((entry) => entry.enabled).length} dia(s) abertos` });
+    res.json(savedHours);
   })
 );
 
@@ -320,6 +331,7 @@ router.post(
       openedBy: cleanText(req.body?.openedBy, 60) || req.user.username || 'admin',
       notes: cleanText(req.body?.notes, 500) || '',
     });
+    await registrar(req, 'CAIXA_ABERTO', { entityType: 'caixa', entityId: register?.id, summary: `Saldo inicial R$ ${initialBalance.toFixed(2)}` });
     res.status(201).json(register);
   })
 );
@@ -355,6 +367,7 @@ router.post(
       method: ['dinheiro', 'pix', 'cartao'].includes(method) ? method : 'dinheiro',
       description: cleanText(req.body?.description, 200) || '',
     });
+    await registrar(req, 'CAIXA_MOVIMENTO', { entityType: 'caixa', entityId: register.id, summary: `${type} · R$ ${Number(amount).toFixed(2)}` });
     res.status(201).json(movement);
   })
 );
@@ -369,7 +382,9 @@ router.post(
       throw badRequest('Registro do caixa é obrigatório.');
     }
 
-    res.json(await db.closeCashRegister({ registerId, notes: cleanText(req.body?.notes, 500) || '' }));
+    const closed = await db.closeCashRegister({ registerId, notes: cleanText(req.body?.notes, 500) || '' });
+    await registrar(req, 'CAIXA_FECHADO', { entityType: 'caixa', entityId: registerId });
+    res.json(closed);
   })
 );
 
@@ -459,6 +474,7 @@ router.post(
     if (!updated) {
       throw notFound('Ingrediente não encontrado.');
     }
+    await registrar(req, 'ESTOQUE_MOVIMENTO', { entityType: 'estoque', entityId: positiveId(req.params.id), summary: `${updated.ingredient_name || ''} · ${movementType} ${Number(quantity)}` });
     res.status(201).json(updated);
   })
 );

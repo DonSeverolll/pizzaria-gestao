@@ -26,4 +26,5 @@ module.exports = {
   ...require('./repositories/orders'),
   ...require('./repositories/operations'),
   ...require('./repositories/reports'),
+  ...require('./repositories/tools'),
 };

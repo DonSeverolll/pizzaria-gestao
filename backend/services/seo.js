@@ -66,10 +66,13 @@ function jsonLdScript(data) {
 const escapeAttr = (value) =>
   String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-function openGraphTags({ settings, baseUrl }) {
+function openGraphTags({ settings, baseUrl, env = process.env }) {
   const name = settings?.company_name || 'PL Pizza';
   const image = absoluteUrl(baseUrl, settings?.logo_url || '/logo-pl-real.png');
+  // Codigo da Tag HTML do Google Search Console (so o content="...").
+  const verification = String(env.GOOGLE_SITE_VERIFICATION || '').trim();
   return [
+    /^[\w-]{10,100}$/.test(verification) ? `<meta name="google-site-verification" content="${escapeAttr(verification)}" />` : '',
     `<link rel="canonical" href="${escapeAttr(`${baseUrl}/`)}" />`,
     '<meta property="og:type" content="restaurant" />',
     `<meta property="og:site_name" content="${escapeAttr(name)}" />`,

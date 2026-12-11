@@ -201,6 +201,10 @@ test('diagnostico: aponta o que falta sem expor segredos', () => {
       WHATSAPP_PHONE_NUMBER_ID: '1',
       WHATSAPP_ACCESS_TOKEN: 'tok-secreto',
       WHATSAPP_TEMPLATE_NAME: 'status_pedido',
+      WHATSAPP_VERIFY_TOKEN: 'v',
+      WHATSAPP_APP_SECRET: 'app-secreto',
+      META_ADS_ACCESS_TOKEN: 'ads-secreto',
+      META_AD_ACCOUNT_ID: '123456',
     },
     isProduction: true,
   });
@@ -208,6 +212,8 @@ test('diagnostico: aponta o que falta sem expor segredos', () => {
   assert.ok(completo.checks.every((item) => item.status === 'ok'));
   assert.ok(!JSON.stringify(completo).includes(segredo));
   assert.ok(!JSON.stringify(completo).includes('tok-secreto'));
+  assert.ok(!JSON.stringify(completo).includes('app-secreto'));
+  assert.ok(!JSON.stringify(completo).includes('ads-secreto'));
 });
 
 test('vitrine: textos padrao, cidade e escape', () => {
@@ -229,4 +235,160 @@ test('vitrine: textos padrao, cidade e escape', () => {
     instagram_url: 'https://instagram.com/x" onmouseover="y',
   });
   assert.equal(html, '<title>&lt;script&gt; | Pizza artesanal</title>{{desconhecido}}');
+});
+
+// ---------------------------------------------- Atendimento, anuncios, SEO
+
+const atendimento = require('../backend/services/atendimento');
+const marketing = require('../backend/services/marketing');
+const seoPainel = require('../backend/services/seo-painel');
+const { variantesDoTelefone } = require('../backend/routes/tools');
+
+test('atendimento: traduz o webhook e descarta item malformado', () => {
+  const eventos = atendimento.eventosWhatsApp({
+    object: 'whatsapp_business_account',
+    entry: [
+      {
+        changes: [
+          {
+            field: 'messages',
+            value: {
+              contacts: [{ wa_id: '5581999990000', profile: { name: 'Ana' } }],
+              messages: [
+                { from: '5581999990000', id: 'wamid.1', timestamp: '1700000000', type: 'text', text: { body: 'Oi' } },
+                { from: 'abc', id: 'wamid.2', type: 'text', text: { body: 'ruim' } },
+                { from: '5581999990000', id: 'wamid.3', type: 'image', image: { caption: 'cardápio?' } },
+                { from: '5581999990000', id: 'wamid.4', type: 'location', location: { latitude: -8.1, longitude: -34.9, name: 'Casa' } },
+              ],
+              statuses: [{ id: 'wamid.9', status: 'failed', errors: [{ title: 'Fora da janela' }] }, { id: 'x', status: 'estranho' }],
+            },
+          },
+        ],
+      },
+    ],
+  });
+  assert.equal(eventos.length, 4);
+  assert.deepEqual(
+    eventos.map((e) => [e.evento, e.tipo || e.status, e.corpo || e.erro]),
+    [
+      ['mensagem', 'texto', 'Oi'],
+      ['mensagem', 'imagem', 'cardápio?'],
+      ['mensagem', 'localizacao', '📍 Casa — -8.1, -34.9'],
+      ['status', 'falhou', 'Fora da janela'],
+    ]
+  );
+  assert.equal(eventos[0].nome, 'Ana');
+  assert.equal(eventos[0].em.getTime(), 1700000000 * 1000);
+  assert.deepEqual(atendimento.eventosWhatsApp({ object: 'page' }), []);
+  assert.deepEqual(atendimento.eventosWhatsApp(null), []);
+});
+
+test('atendimento: status so avanca e assinatura confere o corpo cru', () => {
+  assert.equal(atendimento.proximoStatus('enviada', 'lida'), 'lida');
+  assert.equal(atendimento.proximoStatus('lida', 'entregue'), 'lida');
+  assert.equal(atendimento.proximoStatus('enviada', 'falhou'), 'falhou');
+  assert.equal(atendimento.proximoStatus('entregue', 'falhou'), 'entregue');
+  assert.equal(atendimento.proximoStatus('falhou', 'entregue'), 'entregue');
+
+  const crypto = require('node:crypto');
+  const corpo = '{"a": "ção"}';
+  const header = `sha256=${crypto.createHmac('sha256', 's3gredo').update(corpo).digest('hex')}`;
+  assert.equal(atendimento.assinaturaValida(corpo, header, 's3gredo'), true);
+  assert.equal(atendimento.assinaturaValida('{"a":"ção"}', header, 's3gredo'), false);
+  assert.equal(atendimento.assinaturaValida(corpo, header, ''), false);
+  assert.equal(atendimento.assinaturaValida(corpo, 'md5=1', 's3gredo'), false);
+
+  const agora = Date.parse('2026-12-11T12:00:00Z');
+  assert.equal(atendimento.janelaAberta('2026-12-11 01:00:00', agora), true);
+  assert.equal(atendimento.janelaAberta('2026-12-10 11:00:00', agora), false);
+  assert.equal(atendimento.janelaAberta(null, agora), false);
+});
+
+test('atendimento: telefone do WhatsApp acha o pedido digitado de outro jeito', () => {
+  const variantes = variantesDoTelefone('5581977771234');
+  for (const esperado of ['5581977771234', '81977771234', '(81) 97777-1234', '8177771234']) {
+    assert.ok(variantes.includes(esperado), esperado);
+  }
+  // WhatsApp sem o 9 tambem acha o cadastro com o 9.
+  assert.ok(variantesDoTelefone('558177771234').includes('81977771234'));
+});
+
+test('anuncios: chave da campanha, insights da Meta e retorno', () => {
+  assert.equal(marketing.chaveCampanha('Promo Sexta!'), 'promo-sexta');
+  assert.equal(marketing.chaveCampanha('  Pizza em Recife — Ação '), 'pizza-em-recife-acao');
+  assert.equal(marketing.chaveCampanha(''), '');
+
+  assert.deepEqual(
+    marketing.normalizarInsight({ date_start: '2026-12-01', campaign_name: 'Promo Sexta', spend: '12.345', impressions: '1000', clicks: '40', inline_link_clicks: '25' }),
+    { day: '2026-12-01', source: 'meta', campaignKey: 'promo-sexta', campaignName: 'Promo Sexta', spend: 12.35, impressions: 1000, clicks: 25 }
+  );
+  assert.equal(marketing.normalizarInsight({ date_start: 'ontem', campaign_name: 'x' }), null);
+
+  const relatorio = marketing.relatorioRetorno({
+    gastos: [
+      { campaign_key: 'promo-sexta', campaign_name: 'Promo Sexta', source: 'meta', spend: 30, clicks: 10, impressions: 500 },
+      { campaign_key: 'promo-sexta', campaign_name: 'Promo Sexta', source: 'meta', spend: 20, clicks: 5, impressions: 300 },
+      { campaign_key: 'sem-venda', campaign_name: 'Sem venda', source: 'google', spend: 15 },
+    ],
+    orders: [
+      { marketing_campaign: 'promo-sexta', marketing_source: 'META_ADS', total_value: 80, status: 'entregue' },
+      { marketing_campaign: 'Promo Sexta', marketing_source: 'META_ADS', total_value: 70, status: 'pronto' },
+      { marketing_campaign: 'promo-sexta', total_value: 999, status: 'cancelado' },
+      { marketing_campaign: null, total_value: 40, status: 'entregue' },
+    ],
+  });
+  const promo = relatorio.campanhas.find((c) => c.chave === 'promo-sexta');
+  assert.equal(promo.gasto, 50);
+  assert.equal(promo.pedidos, 2);
+  assert.equal(promo.faturamento, 150);
+  assert.equal(promo.retorno, 3);
+  assert.equal(promo.custoPorPedido, 25);
+  assert.equal(relatorio.campanhas.find((c) => c.chave === 'sem-venda').retorno, 0);
+  assert.equal(relatorio.totais.gasto, 65);
+  assert.equal(relatorio.totais.pedidosSemCampanha, 1);
+});
+
+test('anuncios: sincronizacao com a Meta pagina so dentro da Graph API', async () => {
+  const chamadas = [];
+  const fetchImpl = async (url, options) => {
+    chamadas.push({ url, auth: options.headers.Authorization });
+    if (chamadas.length === 1) {
+      return { ok: true, json: async () => ({ data: [{ date_start: '2026-12-01', campaign_name: 'A', spend: '5' }], paging: { next: 'https://graph.facebook.com/v26.0/next?after=1' } }) };
+    }
+    return { ok: true, json: async () => ({ data: [{ date_start: '2026-12-02', campaign_name: 'A', spend: '7' }], paging: { next: 'https://evil.example/roubar' } }) };
+  };
+  const result = await marketing.buscarGastosMeta({
+    env: { META_ADS_ACCESS_TOKEN: 'tok', META_AD_ACCOUNT_ID: 'act_123456789' },
+    fetchImpl,
+    hoje: new Date('2026-12-10T12:00:00Z'),
+  });
+  assert.equal(result.linhas.length, 2);
+  assert.equal(chamadas.length, 2, 'nao segue paginacao para outro host');
+  assert.ok(chamadas.every((c) => c.auth === 'Bearer tok' && !c.url.includes('tok')));
+  assert.match(chamadas[0].url, /act_123456789\/insights/);
+  await assert.rejects(() => marketing.buscarGastosMeta({ env: {} }), /META_ADS_ACCESS_TOKEN/);
+});
+
+test('seo: robo do Google, passos manuais e automaticos', async () => {
+  assert.equal(seoPainel.roboDoGoogle('Mozilla/5.0 (compatible; Googlebot/2.1)'), 'Googlebot');
+  assert.equal(seoPainel.roboDoGoogle('Mozilla/5.0 Chrome'), null);
+
+  const passos = seoPainel.estadoDosPassos(
+    [
+      { action: 'SEO_PASSO_DESFEITO', metadata: { passo: 'perfil_empresa' }, created_at: '2026-12-02 10:00:00', actor_name: 'Ana' },
+      { action: 'SEO_PASSO_FEITO', metadata: { passo: 'perfil_empresa' }, created_at: '2026-12-01 10:00:00', actor_name: 'Ana' },
+      { action: 'SEO_PASSO_FEITO', metadata: { passo: 'instagram' }, created_at: '2026-12-01 10:00:00', actor_name: 'Bia' },
+    ],
+    { verificacao: true, dominioProprio: false, sitemapLidoEm: null }
+  );
+  const porId = Object.fromEntries(passos.map((p) => [p.id, p]));
+  assert.equal(porId.perfil_empresa.feito, false, 'o evento mais novo vale');
+  assert.equal(porId.instagram.quem, 'Bia');
+  assert.equal(porId.search_console.origem, 'automatico');
+  assert.equal(porId.sitemap.feito, false);
+
+  const itens = seoPainel.publicado({ settings: { address: 'Rua A', city: 'Recife', phone: '81' }, hours: [{ enabled: 1 }], baseUrl: 'https://plpizza.com.br', env: {} });
+  assert.equal(itens.find((i) => i.id === 'dominio').ok, true);
+  assert.equal(itens.find((i) => i.id === 'verificacao').ok, false);
+  assert.equal(seoPainel.publicado({ settings: {}, hours: [], baseUrl: 'https://x.vercel.app', env: {} }).find((i) => i.id === 'dominio').ok, false);
 });

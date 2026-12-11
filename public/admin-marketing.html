@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Retorno por anúncio - PL Pizza</title>
+    <meta name="robots" content="noindex" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="/theme.js"></script>
+    <script src="/admin-shell.js" defer></script>
+  </head>
+  <body class="admin-v2">
+    <div class="admin-page">
+      <button id="adminMenuToggle" class="admin-menu-toggle" type="button" aria-expanded="false" aria-label="Abrir menu administrativo">
+        ☰
+      </button>
+
+      <aside id="adminSidebar" class="admin-sidebar open" data-active="marketing"></aside>
+
+      <main class="admin-content">
+        <header class="admin-header">
+          <div>
+            <span class="eyebrow">Marketing</span>
+            <h1 style="margin: 0;">Retorno por anúncio</h1>
+          </div>
+          <a href="/admin" class="button ghost">Voltar</a>
+        </header>
+
+        <section class="dash">
+          <div class="dash-toolbar">
+            <h2>Quanto cada anúncio vendeu</h2>
+            <div class="dash-periods" role="group" aria-label="Período">
+              <button class="inline-button" type="button" data-dias="7" aria-pressed="false">7 dias</button>
+              <button class="inline-button primary" type="button" data-dias="30" aria-pressed="true">30 dias</button>
+              <button class="inline-button" type="button" data-dias="90" aria-pressed="false">90 dias</button>
+            </div>
+          </div>
+          <p id="mktMensagem" class="muted-text" aria-live="polite"></p>
+          <div id="mktKpis" class="summary-grid dash-kpis"></div>
+        </section>
+
+        <section class="admin-card">
+          <div class="dash-toolbar">
+            <h3 style="margin: 0;">Campanhas</h3>
+            <button id="mktSincronizar" class="inline-button" type="button">Sincronizar com a Meta</button>
+          </div>
+          <p id="mktMeta" class="muted-text"></p>
+          <div class="table-wrap">
+            <table class="mkt-tabela">
+              <thead>
+                <tr><th>Campanha</th><th>Gasto</th><th>Cliques</th><th>Pedidos</th><th>Vendido</th><th>Retorno</th><th>Custo por pedido</th></tr>
+              </thead>
+              <tbody id="mktCampanhas"></tbody>
+            </table>
+          </div>
+          <p class="muted-text">
+            Como ligar anúncio e pedido: no link do anúncio, use <code>?utm_source=instagram&amp;utm_campaign=NOME-DA-CAMPANHA</code>.
+            Na Meta, dá para usar <code>utm_campaign={{campaign.name}}</code> nos parâmetros de URL. O nome precisa ser o mesmo da campanha.
+          </p>
+        </section>
+
+        <section class="admin-card">
+          <h3 style="margin-top: 0;">Lançar gasto de outro canal</h3>
+          <p class="muted-text">Google Ads, iFood ou qualquer outro anúncio: lance o valor gasto no dia com o mesmo nome usado no utm_campaign.</p>
+          <form id="mktGasto" class="mkt-form">
+            <input name="dia" type="date" required aria-label="Dia" />
+            <select name="fonte" aria-label="Fonte"></select>
+            <input name="campanha" type="text" placeholder="Nome da campanha" maxlength="200" required />
+            <input name="gasto" type="number" step="0.01" min="0" placeholder="Valor gasto (R$)" required />
+            <button class="button primary" type="submit">Lançar</button>
+          </form>
+          <p id="mktGastoMensagem" class="form-message" aria-live="polite"></p>
+          <ul id="mktLancamentos" class="mkt-lancamentos"></ul>
+        </section>
+      </main>
+    </div>
+
+    <script src="/js/core.js"></script>
+    <script src="/admin-marketing.js"></script>
+  </body>
+</html>
