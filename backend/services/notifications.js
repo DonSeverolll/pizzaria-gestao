@@ -3,6 +3,7 @@
 const { getStoreSettings, getOrderById } = require('../db');
 const { notificarStatusPedido } = require('../whatsapp');
 const { publicBaseUrl } = require('./urls');
+const integracoes = require('./integracoes/store');
 
 async function avisarClienteDoStatus(req, orderOrId) {
   try {
@@ -11,6 +12,7 @@ async function avisarClienteDoStatus(req, orderOrId) {
     return await notificarStatusPedido(order, {
       loja: settings?.company_name || 'PL Pizza',
       baseUrl: publicBaseUrl(req),
+      env: await integracoes.ambiente(),
     });
   } catch (error) {
     console.warn(`[whatsapp] Aviso nao enviado: ${error.message}`);

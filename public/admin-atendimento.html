@@ -24,7 +24,7 @@
         <header class="admin-header">
           <div>
             <span class="eyebrow">Atendimento</span>
-            <h1 style="margin: 0;">Central do WhatsApp</h1>
+            <h1 style="margin: 0;">Central do WhatsApp e Instagram</h1>
           </div>
           <a href="/admin" class="button ghost">Voltar</a>
         </header>
@@ -37,8 +37,12 @@
               <button id="atdSimularAbrir" class="inline-button hidden" type="button">Simular mensagem</button>
             </div>
             <form id="atdSimular" class="atd-simular hidden">
+              <select name="canal" aria-label="Canal">
+                <option value="whatsapp">WhatsApp</option>
+                <option value="instagram">Instagram</option>
+              </select>
               <input name="nome" type="text" placeholder="Nome do cliente" maxlength="80" />
-              <input name="telefone" type="tel" placeholder="Celular com DDD" required />
+              <input name="telefone" type="tel" placeholder="Celular com DDD" />
               <input name="texto" type="text" placeholder="Mensagem" required maxlength="1000" />
               <button class="button primary" type="submit">Receber</button>
             </form>
@@ -55,10 +59,17 @@
                 <a id="atdAbrirWhats" class="inline-button" target="_blank" rel="noreferrer" href="#">Abrir no WhatsApp</a>
               </header>
               <p id="atdJanela" class="atd-janela hidden"></p>
+              <div id="atdAgente" class="atd-agente-linha hidden">
+                <span id="atdAgenteTexto"></span>
+                <button id="atdAgenteBotao" class="inline-button" type="button"></button>
+              </div>
               <ol id="atdMensagens" class="atd-mensagens"></ol>
               <form id="atdResposta" class="atd-resposta">
                 <textarea name="texto" rows="2" placeholder="Escreva a resposta…" maxlength="4096" required></textarea>
-                <button class="button primary" type="submit">Enviar</button>
+                <div class="atd-resposta__botoes">
+                  <button id="atdSugerir" class="inline-button hidden" type="button">Sugerir resposta</button>
+                  <button class="button primary" type="submit">Enviar</button>
+                </div>
               </form>
               <p id="atdMensagem" class="form-message" aria-live="polite"></p>
             </div>

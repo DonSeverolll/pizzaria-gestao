@@ -93,7 +93,7 @@ async function listChatMessages(conversationId, { limit = 300 } = {}) {
 const preview = (text) => String(text || '').replace(/\s+/g, ' ').slice(0, 140);
 const messageRef = (waMessageId) => db().collection('chatMessages').doc(`wa-${keyOf(waMessageId)}`);
 
-async function recordInboundMessage({ waId, name, waMessageId, type = 'texto', body = '', createdAt, referral = null }) {
+async function recordInboundMessage({ waId, name, waMessageId, type = 'texto', body = '', createdAt, referral = null, channel = 'whatsapp' }) {
   await createDb();
   const when = stamp(createdAt);
   const conversationsQuery = db().collection('conversations').where('wa_id', '==', String(waId)).limit(1);
@@ -117,9 +117,12 @@ async function recordInboundMessage({ waId, name, waMessageId, type = 'texto', b
       conversation = {
         id: conversationCounter.id,
         wa_id: String(waId),
+        channel: channel === 'instagram' ? 'instagram' : 'whatsapp',
         name: name || null,
         created_at: when,
         unread: 0,
+        agent_paused: 0,
+        agent_auto_count: 0,
         referral_source: referral?.source || null,
         referral_ad_id: referral?.adId || null,
         referral_headline: referral?.headline || null,
@@ -208,6 +211,39 @@ async function markConversationRead(id) {
   if ((await ref.get()).exists) await ref.update({ unread: 0 });
 }
 
+async function setConversationAgent(id, { paused, autoCount } = {}) {
+  await createDb();
+  const patch = {};
+  if (paused !== undefined) patch.agent_paused = paused ? 1 : 0;
+  if (autoCount !== undefined) patch.agent_auto_count = Math.max(0, Math.trunc(Number(autoCount) || 0));
+  const ref = db().collection('conversations').doc(docId(id));
+  if (Object.keys(patch).length && (await ref.get()).exists) await ref.update(patch);
+  return getConversationById(id);
+}
+
+// ----------------------------------------------------------- Integracoes
+
+// Um documento por integracao em integrationSettings/<chave>. Segredos ja
+// chegam cifrados do servico (backend/services/integracoes/store.js).
+async function listIntegrationSettings() {
+  await createDb();
+  const snapshot = await db().collection('integrationSettings').get();
+  return snapshot.docs
+    .map((doc) => {
+      const row = doc.data();
+      return { key: row.key || doc.id, data: row.data || {}, updated_at: row.updated_at || null, updated_by: row.updated_by || null };
+    })
+    .sort((a, b) => a.key.localeCompare(b.key));
+}
+
+async function saveIntegrationSetting(key, data, updatedBy = null) {
+  await createDb();
+  await db()
+    .collection('integrationSettings')
+    .doc(String(key).replace(/[^A-Z0-9_]/gi, '_'))
+    .set({ key: String(key), data: data || {}, updated_at: stamp(), updated_by: updatedBy });
+}
+
 // -------------------------------------------------------------- Anuncios
 
 const spendDocId = (row) => `${row.day}_${keyOf(row.source)}_${keyOf(row.campaignKey)}`.slice(0, 1400);
@@ -274,6 +310,9 @@ module.exports = {
   recordOutboundMessage,
   updateMessageStatus,
   markConversationRead,
+  setConversationAgent,
+  listIntegrationSettings,
+  saveIntegrationSetting,
   upsertAdSpend,
   listAdSpend,
   deleteAdSpend,

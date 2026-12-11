@@ -10,6 +10,8 @@ const path = require('node:path');
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pizzaria-api-'));
 process.env.SQLITE_PATH = path.join(tmpDir, 'test.db');
 process.env.NODE_ENV = 'test';
+// Chave de cifra das integracoes (Configuracoes > Integracoes) so para os testes.
+process.env.INTEGRATIONS_ENCRYPTION_KEY = 'chave-de-teste-das-integracoes-0123456789';
 
 // No Firestore, cada arquivo de teste usa um projeto proprio no emulador:
 // os arquivos rodam em paralelo sem misturar os dados.
@@ -721,6 +723,169 @@ test('atendimento: webhook assinado, simulador, resposta e pedidos do cliente', 
     delete process.env.WHATSAPP_VERIFY_TOKEN;
     delete process.env.WHATSAPP_APP_SECRET;
     delete process.env.WHATSAPP_PROVIDER;
+  }
+});
+
+test('integracoes: chaves cifradas em Configuracoes, so o dono, log sem valores', async () => {
+  const gerente = await api('POST', '/api/admin/users', { token: ownerToken, body: { username: 'gerente-int', password: 'senha-gerente', role: 'gerente' } });
+  assert.equal(gerente.status, 201);
+  const gerenteToken = await login('gerente-int', 'senha-gerente');
+  assert.equal((await api('GET', '/api/integracoes', { token: gerenteToken })).status, 403);
+  assert.equal((await api('PUT', '/api/integracoes/WHATSAPP', { token: gerenteToken, body: { valores: { modo: 'meta' } } })).status, 403);
+
+  const inicial = await api('GET', '/api/integracoes', { token: ownerToken });
+  assert.equal(inicial.status, 200);
+  assert.deepEqual(inicial.data.integracoes.map((i) => i.chave), ['META_APP', 'WHATSAPP', 'INSTAGRAM', 'META_ADS', 'AGENTE_IA']);
+  assert.match(inicial.data.webhooks.instagram, /\/api\/webhooks\/instagram$/);
+  assert.equal(inicial.data.cifra.disponivel, true);
+
+  const segredo = 'EAAGtokendetestecomtamanhobom1234567890';
+  const salvo = await api('PUT', '/api/integracoes/WHATSAPP', {
+    token: ownerToken,
+    body: { valores: { modo: 'simulado', phoneNumberId: '1234567890', accessToken: segredo } },
+  });
+  assert.equal(salvo.status, 200, JSON.stringify(salvo.data));
+  assert.deepEqual(salvo.data.alterados, ['Modo', 'ID do número de telefone', 'Token de acesso permanente']);
+  const wa = salvo.data.integracoes.find((i) => i.chave === 'WHATSAPP');
+  const token = wa.campos.find((c) => c.nome === 'accessToken');
+  assert.equal(token.definido, true);
+  assert.equal(token.final, '…7890');
+  assert.equal(token.origem, 'painel');
+  assert.ok(!JSON.stringify(salvo.data).includes(segredo), 'o segredo nunca volta para a tela');
+
+  // No banco fica cifrado.
+  const db = require('../backend/db');
+  const linhas = await db.listIntegrationSettings();
+  const linha = linhas.find((l) => l.key === 'WHATSAPP');
+  assert.match(linha.data.accessToken, /^v1\./);
+  assert.ok(!JSON.stringify(linhas).includes(segredo));
+
+  // Segredo vazio mantem; formato invalido e recusado.
+  const semMudar = await api('PUT', '/api/integracoes/WHATSAPP', { token: ownerToken, body: { valores: { accessToken: '' } } });
+  assert.deepEqual(semMudar.data.alterados, []);
+  assert.equal((await api('PUT', '/api/integracoes/AGENTE_IA', { token: ownerToken, body: { valores: { apiKey: 'chave-errada' } } })).status, 400);
+  assert.equal((await api('PUT', '/api/integracoes/WHATSAPP', { token: ownerToken, body: { valores: { modo: 'qualquer' } } })).status, 400);
+  assert.equal((await api('PUT', '/api/integracoes/NAO_EXISTE', { token: ownerToken, body: {} })).status, 404);
+
+  // O que foi salvo vale para o sistema (simulador ligado pelo painel).
+  const integracoes = require('../backend/services/integracoes/store');
+  const env = await integracoes.ambiente();
+  assert.equal(env.WHATSAPP_PROVIDER, 'simulado');
+  assert.equal(env.WHATSAPP_ACCESS_TOKEN, segredo);
+
+  // Log: so os nomes dos campos.
+  const log = await api('GET', '/api/log?acao=INTEGRACAO_SALVA', { token: ownerToken });
+  assert.ok(log.data.eventos.some((e) => /WhatsApp: Modo/.test(e.resumo)));
+  assert.ok(!JSON.stringify(log.data).includes(segredo));
+
+  // Remover volta para a variavel de ambiente.
+  const removido = await api('PUT', '/api/integracoes/WHATSAPP', { token: ownerToken, body: { limpar: ['accessToken'], valores: { modo: '', phoneNumberId: '' } } });
+  assert.equal(removido.status, 200);
+  const depois = removido.data.integracoes.find((i) => i.chave === 'WHATSAPP');
+  assert.equal(depois.campos.find((c) => c.nome === 'accessToken').definido, false);
+  assert.equal((await integracoes.ambiente()).WHATSAPP_PROVIDER, undefined);
+});
+
+test('instagram e agente: Direct na central, agente responde sozinho e para quando o atendente responde', async () => {
+  const crypto = require('node:crypto');
+  const agente = require('../backend/services/agente/agente');
+  const pedidos = [];
+  const respostas = [];
+  agente.usarClienteDeTeste({
+    beta: {
+      messages: {
+        async create(params) {
+          pedidos.push(structuredClone(params));
+          return { usage: { input_tokens: 1, output_tokens: 1 }, ...respostas.shift() };
+        },
+      },
+    },
+  });
+  const salvar = (chave, valores) => api('PUT', `/api/integracoes/${chave}`, { token: ownerToken, body: { valores } });
+  try {
+    assert.equal((await salvar('META_APP', { appSecret: 'segredoDoAppMeta1234', verifyToken: 'token-verificacao-instagram-1' })).status, 200);
+    assert.equal((await salvar('WHATSAPP', { modo: 'simulado' })).status, 200);
+    assert.equal((await salvar('INSTAGRAM', { ativo: true, igAccountId: '17841400000000001' })).status, 200);
+    assert.equal((await salvar('AGENTE_IA', { modo: 'automatico', apiKey: 'sk-ant-api03-testetestetestetesteteste', limiteAutomatico: '2' })).status, 200);
+
+    // Verificacao da URL do Instagram com o token salvo no painel.
+    const ok = await api('GET', '/api/webhooks/instagram?hub.mode=subscribe&hub.verify_token=token-verificacao-instagram-1&hub.challenge=777');
+    assert.equal(ok.status, 200);
+
+    respostas.push({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Entregamos sim no Pina! Peça pelo site.' }] });
+    const payload = {
+      object: 'instagram',
+      entry: [{ id: '17841400000000001', messaging: [{ sender: { id: '5550001112223' }, recipient: { id: '17841400000000001' }, timestamp: Date.now(), message: { mid: 'aWdfIGTESTE1', text: 'Vocês entregam no Pina?' } }] }],
+    };
+    const raw = JSON.stringify(payload);
+    const post = (assinatura) =>
+      fetch(`${baseUrl}/api/webhooks/instagram`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hub-Signature-256': assinatura }, body: raw });
+    assert.equal((await post('sha256=000')).status, 401);
+    const recebido = await (await post(`sha256=${crypto.createHmac('sha256', 'segredoDoAppMeta1234').update(raw).digest('hex')}`)).json();
+    assert.equal(recebido.mensagens, 1);
+    assert.equal(recebido.agente[0].acao, 'respondeu');
+    assert.equal(pedidos[0].messages.at(-1).content, 'Vocês entregam no Pina?', JSON.stringify(pedidos[0].messages));
+    assert.match(pedidos[0].system[1].text, /Canal: Instagram Direct/);
+
+    const lista = (await api('GET', '/api/atendimento/conversas', { token: ownerToken })).data;
+    const conversa = lista.conversas.find((c) => c.canal === 'instagram');
+    assert.ok(conversa, 'conversa do Instagram na central');
+    assert.equal(conversa.waId, null);
+    assert.equal(conversa.respostasDoAgente, 1);
+    assert.equal(lista.agente.modo, 'automatico');
+    const aberta = (await api('GET', `/api/atendimento/conversas/${conversa.id}`, { token: ownerToken })).data;
+    assert.deepEqual(aberta.mensagens.map((m) => [m.direcao, m.autor]), [['entrada', null], ['saida', 'Agente IA']]);
+
+    // Palavra de transferencia: nem chama o modelo, pausa e avisa o cliente.
+    const antes = pedidos.length;
+    const simulado = await api('POST', '/api/atendimento/simular', { token: ownerToken, body: { canal: 'instagram', igsid: '5550001112223', texto: 'quero reembolso' } });
+    assert.equal(simulado.status, 201);
+    assert.equal(simulado.data.agente[0].acao, 'transferiu');
+    assert.equal(pedidos.length, antes);
+    let atual = (await api('GET', `/api/atendimento/conversas/${conversa.id}`, { token: ownerToken })).data;
+    assert.equal(atual.conversa.agentePausado, true);
+
+    // Pausado: nao responde.
+    const pausado = await api('POST', '/api/atendimento/simular', { token: ownerToken, body: { canal: 'instagram', igsid: '5550001112223', texto: 'oi?' } });
+    assert.equal(pausado.data.agente[0].motivo, 'pausado');
+
+    // Reativar e o atendente responder pausa de novo.
+    const reativado = await api('POST', `/api/atendimento/conversas/${conversa.id}/agente`, { token: ownerToken, body: { pausado: false } });
+    assert.equal(reativado.data.conversa.agentePausado, false);
+    const resposta = await api('POST', `/api/atendimento/conversas/${conversa.id}/mensagens`, { token: ownerToken, body: { texto: 'Oi! Aqui é a equipe.' } });
+    assert.equal(resposta.status, 201);
+    atual = (await api('GET', `/api/atendimento/conversas/${conversa.id}`, { token: ownerToken })).data;
+    assert.equal(atual.conversa.agentePausado, true);
+
+    // Sugerir resposta: devolve o texto sem enviar.
+    respostas.push({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Sugestão: abrimos às 18h.' }] });
+    const qtd = atual.mensagens.length;
+    const sugestao = await api('POST', `/api/atendimento/conversas/${conversa.id}/sugestao`, { token: ownerToken, body: {} });
+    assert.equal(sugestao.status, 200, JSON.stringify(sugestao.data));
+    assert.equal(sugestao.data.texto, 'Sugestão: abrimos às 18h.');
+    assert.equal((await api('GET', `/api/atendimento/conversas/${conversa.id}`, { token: ownerToken })).data.mensagens.length, qtd);
+
+    // Teste do agente em Configuracoes.
+    respostas.push({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Temos calabresa!' }] });
+    const teste = await api('POST', '/api/integracoes/agente/teste', { token: ownerToken, body: { pergunta: 'tem calabresa?' } });
+    assert.equal(teste.data.texto, 'Temos calabresa!');
+
+    // Log com as acoes do agente e do Instagram.
+    const acoes = (await api('GET', '/api/log?limite=60', { token: ownerToken })).data.eventos.map((e) => e.acao);
+    for (const acao of ['INSTAGRAM_RECEBIDA', 'AGENTE_RESPONDEU', 'AGENTE_TRANSFERIU', 'INSTAGRAM_ENVIADA', 'AGENTE_REATIVADO', 'AGENTE_SUGERIU']) {
+      assert.ok(acoes.includes(acao), `log tem ${acao}`);
+    }
+
+    // Diagnostico enxerga o que foi salvo no painel.
+    const diag = (await api('GET', '/api/admin/diagnostico', { token: ownerToken })).data;
+    assert.equal(diag.checks.find((c) => c.key === 'atendimento').status, 'ok');
+    assert.equal(diag.checks.find((c) => c.key === 'agente').status, 'ok');
+  } finally {
+    agente.usarClienteDeTeste(null);
+    await api('PUT', '/api/integracoes/META_APP', { token: ownerToken, body: { limpar: ['appSecret', 'verifyToken'] } });
+    await salvar('WHATSAPP', { modo: '' });
+    await salvar('INSTAGRAM', { ativo: '', igAccountId: '' });
+    await api('PUT', '/api/integracoes/AGENTE_IA', { token: ownerToken, body: { limpar: ['apiKey'], valores: { modo: '', limiteAutomatico: '' } } });
   }
 });
 

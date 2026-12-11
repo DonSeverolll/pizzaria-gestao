@@ -533,6 +533,7 @@ router.get(
         provider: db.currentProvider(),
         settings: await db.getStoreSettings(),
         isProduction: config.isProduction,
+        env: await require('../services/integracoes/store').ambiente(),
       })
     );
   })

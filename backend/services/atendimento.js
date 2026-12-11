@@ -103,6 +103,57 @@ function eventosWhatsApp(payload) {
   return eventos;
 }
 
+// --------------------------------------------------------------- Instagram
+
+const TIPO_ANEXO_IG = { image: 'imagem', video: 'video', audio: 'audio', file: 'documento', share: 'outro', story_mention: 'outro', reel: 'video', ig_reel: 'video' };
+const ROTULO_ANEXO_IG = { imagem: '📷 Foto', video: '🎬 Vídeo', audio: '🎤 Áudio', documento: '📎 Arquivo' };
+
+/** Prefixo do contato do Instagram na coluna wa_id (o WhatsApp usa o telefone). */
+const PREFIXO_IG = 'ig:';
+const contatoInstagram = (igsid) => `${PREFIXO_IG}${igsid}`;
+const idDoInstagram = (waId) => (String(waId || '').startsWith(PREFIXO_IG) ? String(waId).slice(PREFIXO_IG.length) : null);
+
+/**
+ * Webhook do Instagram (object "instagram", entry[].messaging[]) -> eventos.
+ * Ecos (mensagens que a propria loja mandou) ficam de fora: as respostas do
+ * painel ja estao gravadas. "read" vira status "lida" da mensagem.
+ */
+function eventosInstagram(payload, { contaPropria = null } = {}) {
+  if (!payload || payload.object !== 'instagram' || !Array.isArray(payload.entry)) return [];
+  const eventos = [];
+  for (const entrada of payload.entry) {
+    const propria = contaPropria || (typeof entrada?.id === 'string' ? entrada.id : null);
+    for (const item of Array.isArray(entrada?.messaging) ? entrada.messaging : []) {
+      const remetente = String(item?.sender?.id || '');
+      if (!/^\d{5,30}$/.test(remetente)) continue;
+      if (item.read?.mid) {
+        if (texto(item.read.mid, 300)) eventos.push({ evento: 'status', idExterno: item.read.mid, status: 'lida', erro: null, em: quando(item.timestamp) });
+        continue;
+      }
+      const m = item.message;
+      if (!m || typeof m !== 'object' || m.is_echo || m.is_deleted || remetente === propria || !texto(m.mid, 300)) continue;
+      const anexo = Array.isArray(m.attachments) ? m.attachments[0] : null;
+      const tipo = anexo ? TIPO_ANEXO_IG[anexo.type] || 'outro' : m.is_unsupported ? 'outro' : 'texto';
+      const corpo = texto(m.text) || ROTULO_ANEXO_IG[tipo] || (anexo ? `[${String(anexo.type || 'conteúdo').slice(0, 30)} do Instagram]` : '[mensagem vazia]');
+      const ref = m.referral || item.referral;
+      eventos.push({
+        evento: 'mensagem',
+        canal: 'instagram',
+        waId: contatoInstagram(remetente),
+        nome: null,
+        idExterno: m.mid,
+        em: quando(item.timestamp),
+        tipo,
+        corpo,
+        referral: ref && typeof ref === 'object'
+          ? { source: texto(ref.source, 40) || 'instagram', adId: /^\d{5,25}$/.test(String(ref.ad_id || '')) ? String(ref.ad_id) : null, headline: texto(ref.ads_context_data?.ad_title, 200) }
+          : null,
+      });
+    }
+  }
+  return eventos;
+}
+
 function comparaSegura(a, b) {
   const x = Buffer.from(String(a));
   const y = Buffer.from(String(b));
@@ -127,4 +178,4 @@ function janelaAberta(ultimaEntrada, agora = Date.now()) {
   return Number.isFinite(ms) && agora - ms < JANELA_MS;
 }
 
-module.exports = { proximoStatus, eventosWhatsApp, assinaturaValida, comparaSegura, janelaAberta, JANELA_MS };
+module.exports = { proximoStatus, eventosWhatsApp, eventosInstagram, contatoInstagram, idDoInstagram, PREFIXO_IG, assinaturaValida, comparaSegura, janelaAberta, JANELA_MS };
