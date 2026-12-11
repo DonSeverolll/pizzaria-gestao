@@ -8,6 +8,7 @@ const { atribuicaoDoPedido, canalDoToque, hostDoReferrer } = require('../backend
 const { buildDashboard, localParts, parseTimestamp } = require('../backend/services/dashboard');
 const { buildJsonLd, jsonLdScript, injectSeo } = require('../backend/services/seo');
 const { diagnosticar } = require('../backend/services/diagnostico');
+const { textosDaVitrine, renderVitrine, cidadeCurta } = require('../backend/services/vitrine');
 
 test('whatsapp: numero no formato wa.me', () => {
   assert.equal(wa.numeroWhatsapp('(81) 99999-0000'), '5581999990000');
@@ -189,7 +190,7 @@ test('diagnostico: aponta o que falta sem expor segredos', () => {
   const segredo = 'x'.repeat(40);
   const completo = diagnosticar({
     provider: 'firestore',
-    settings: { pix_key: 'a', pix_owner_name: 'b', pix_city: 'c', phone: '81999990000' },
+    settings: { pix_key: 'a', pix_owner_name: 'b', pix_city: 'c', phone: '81999990000', address: 'Rua A, 1', city: 'Centro, Recife' },
     env: {
       JWT_SECRET: segredo,
       PUBLIC_BASE_URL: 'https://loja.com',
@@ -207,4 +208,25 @@ test('diagnostico: aponta o que falta sem expor segredos', () => {
   assert.ok(completo.checks.every((item) => item.status === 'ok'));
   assert.ok(!JSON.stringify(completo).includes(segredo));
   assert.ok(!JSON.stringify(completo).includes('tok-secreto'));
+});
+
+test('vitrine: textos padrao, cidade e escape', () => {
+  assert.equal(cidadeCurta('Santo Amaro, Recife'), 'Recife');
+  assert.equal(cidadeCurta(''), '');
+
+  const vazio = textosDaVitrine(null);
+  assert.equal(vazio.nome, 'PL Pizza');
+  assert.equal(vazio.titulo, 'PL Pizza | Pizza artesanal');
+  assert.equal(vazio.mapa, '#local');
+  assert.doesNotMatch(vazio.chamada, / em /);
+
+  const loja = textosDaVitrine({ company_name: 'Bella', city: 'Centro, Olinda', address: 'Rua A, 1', maps_url: 'javascript:x' });
+  assert.equal(loja.titulo, 'Bella | Pizza artesanal em Olinda');
+  assert.match(loja.mapa, /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=Bella%2C%20Rua%20A%2C%201$/);
+
+  const html = renderVitrine('<title>{{titulo}}</title>{{instagram_link}}{{desconhecido}}', {
+    company_name: '<script>',
+    instagram_url: 'https://instagram.com/x" onmouseover="y',
+  });
+  assert.equal(html, '<title>&lt;script&gt; | Pizza artesanal</title>{{desconhecido}}');
 });

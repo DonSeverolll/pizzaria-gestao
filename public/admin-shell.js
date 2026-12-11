@@ -56,9 +56,9 @@
 
     sidebar.innerHTML = `
       <div class="admin-brand">
-        <img class="brand-logo brand-logo-admin" src="/logo-pl-real.png" alt="Logo PL Pizza" />
+        <img class="brand-logo brand-logo-admin" data-store-logo src="/logo-pl-real.png" alt="Logo da loja" />
         <div>
-          <strong>PL Pizza</strong>
+          <strong data-store-name>PL Pizza</strong>
           <small>${window.PL.dom.escapeHtml(user?.roleLabel || 'Admin')}</small>
         </div>
       </div>
@@ -80,6 +80,29 @@
 
     if (window.PLTheme) {
       window.PLTheme.enhance(sidebar);
+    }
+  }
+
+  // Nome e logo da loja no menu e no titulo da aba (vem de Configuracoes).
+  async function applyStoreBrand() {
+    try {
+      const response = await fetch('/api/store/public-settings');
+      if (!response.ok) return;
+      const data = await response.json();
+      const name = String(data.companyName || '').trim();
+      if (name) {
+        document.querySelectorAll('[data-store-name]').forEach((el) => { el.textContent = name; });
+        document.title = document.title.replace(/PL Pizza$/, name);
+      }
+      if (data.logoUrl) {
+        document.querySelectorAll('[data-store-logo]').forEach((logo) => {
+          const fallback = logo.getAttribute('src');
+          logo.addEventListener('error', () => { logo.src = fallback; }, { once: true });
+          logo.src = data.logoUrl;
+        });
+      }
+    } catch (error) {
+      // Sem rede: fica o nome padrao.
     }
   }
 
@@ -113,6 +136,7 @@
     }
 
     render(sidebar, user);
+    applyStoreBrand();
 
     if (toggle) {
       toggle.addEventListener('click', () => {

@@ -22,8 +22,14 @@ const isTestRun =
   process.execArgv.includes('--test') ||
   process.env.npm_lifecycle_event === 'test';
 
+// Prefixo do codigo do pedido (PL-AB12CD). Outra pizzaria pode usar o seu,
+// com 1 a 5 letras, em ORDER_CODE_PREFIX.
+const prefixo = String(process.env.ORDER_CODE_PREFIX || '').trim().toUpperCase();
+const orderCodePrefix = /^[A-Z]{1,5}$/.test(prefixo) ? prefixo : 'PL';
+
 module.exports = {
   rootDir,
+  orderCodePrefix,
   publicDir: path.join(rootDir, 'public'),
   dataDir: path.join(rootDir, 'data'),
   port: Number(process.env.PORT) || 3000,

@@ -22,6 +22,11 @@ async function saveStoreSettings(settings) {
     delivery_fee: Number(settings.deliveryFee || 0),
     delivery_rule: settings.deliveryRule || 'fixed',
     free_delivery_min: Number(settings.freeDeliveryMin ?? 80),
+    // Campos da vitrine: quem nao manda o campo mantem o valor atual.
+    city: String(settings.city ?? current?.city ?? '').trim(),
+    tagline: String(settings.tagline ?? current?.tagline ?? '').trim(),
+    maps_url: String(settings.mapsUrl ?? current?.maps_url ?? '').trim(),
+    instagram_url: String(settings.instagramUrl ?? current?.instagram_url ?? '').trim(),
   };
 
   const values = [
@@ -36,16 +41,20 @@ async function saveStoreSettings(settings) {
     payload.delivery_fee,
     payload.delivery_rule,
     payload.free_delivery_min,
+    payload.city,
+    payload.tagline,
+    payload.maps_url,
+    payload.instagram_url,
   ];
 
   if (current) {
     await run(
-      `UPDATE store_settings SET company_name = ?, logo_url = ?, phone = ?, address = ?, pix_key = ?, pix_owner_name = ?, pix_city = ?, is_open = ?, delivery_fee = ?, delivery_rule = ?, free_delivery_min = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+      `UPDATE store_settings SET company_name = ?, logo_url = ?, phone = ?, address = ?, pix_key = ?, pix_owner_name = ?, pix_city = ?, is_open = ?, delivery_fee = ?, delivery_rule = ?, free_delivery_min = ?, city = ?, tagline = ?, maps_url = ?, instagram_url = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
       [...values, current.id]
     );
   } else {
     await run(
-      `INSERT INTO store_settings (company_name, logo_url, phone, address, pix_key, pix_owner_name, pix_city, is_open, delivery_fee, delivery_rule, free_delivery_min) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO store_settings (company_name, logo_url, phone, address, pix_key, pix_owner_name, pix_city, is_open, delivery_fee, delivery_rule, free_delivery_min, city, tagline, maps_url, instagram_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       values
     );
   }

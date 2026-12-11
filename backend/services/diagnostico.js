@@ -36,6 +36,13 @@ function diagnosticar({ provider, settings, env = process.env, isProduction = fa
       : check('url', 'Endereço do site', 'aviso', 'Defina PUBLIC_BASE_URL (links do WhatsApp, Mercado Pago, sitemap).')
   );
 
+  const vitrineOk = Boolean(String(settings?.city || '').trim() && String(settings?.address || '').trim());
+  checks.push(
+    vitrineOk
+      ? check('vitrine', 'Textos do site', 'ok', 'Endereço e cidade aparecem na página inicial e no Google.')
+      : check('vitrine', 'Textos do site', 'aviso', 'Preencha endereço e "Bairro e cidade" em Configurações para a página inicial e o Google.')
+  );
+
   const pixOk = Boolean(settings?.pix_key && settings?.pix_owner_name && settings?.pix_city);
   checks.push(
     pixOk

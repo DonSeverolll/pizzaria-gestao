@@ -116,8 +116,8 @@ async function seedData() {
 
   if (await isEmpty('store_settings')) {
     await run(
-      `INSERT INTO store_settings (company_name, logo_url, phone, address, pix_key, is_open, delivery_fee, delivery_rule) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      ['PL Pizza', '/logo-pl-real.png', '(99) 99999-9999', 'Rua das Pizzas, 123', 'plpizza@pix', 1, 9.9, 'fixed']
+      `INSERT INTO store_settings (company_name, logo_url, phone, address, pix_key, is_open, delivery_fee, delivery_rule, city) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['PL Pizza', '/logo-pl-real.png', '(99) 99999-9999', 'Rua das Pizzas, 123', 'plpizza@pix', 1, 9.9, 'fixed', 'Santo Amaro, Recife']
     );
   }
 

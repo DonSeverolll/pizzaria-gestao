@@ -248,6 +248,17 @@ router.post(
     if (body.deliveryFee !== undefined && !(Number(body.deliveryFee) >= 0)) {
       throw badRequest('Taxa de entrega inválida.');
     }
+    for (const [field, label] of [['mapsUrl', 'Link do mapa'], ['instagramUrl', 'Link do Instagram']]) {
+      const value = String(body[field] ?? '').trim();
+      if (value && !/^https:\/\/[^\s"'<>]+$/i.test(value)) {
+        throw badRequest(`${label} inválido: use um endereço que comece com https://.`);
+      }
+    }
+    for (const [field, max] of [['city', 80], ['tagline', 160]]) {
+      if (String(body[field] ?? '').length > max) {
+        throw badRequest(`Texto muito longo (máximo de ${max} caracteres).`);
+      }
+    }
     res.json(withIsOpen(await db.saveStoreSettings(body)));
   })
 );

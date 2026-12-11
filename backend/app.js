@@ -10,6 +10,7 @@ const config = require('./config');
 const { securityHeaders, limiters } = require('./http/security');
 const { errorHandler } = require('./http/errors');
 const { injectSeo, robotsTxt, sitemapXml } = require('./services/seo');
+const { renderVitrine } = require('./services/vitrine');
 const { publicBaseUrl } = require('./services/urls');
 
 // Paginas do painel servidas tambem sem a extensao .html.
@@ -46,11 +47,11 @@ async function renderStorefront(req, res) {
   try {
     const db = require('./db');
     const [settings, hours] = await Promise.all([db.getStoreSettings(), db.getStoreHours()]);
-    res.type('html').send(injectSeo(html, { settings, hours, baseUrl: publicBaseUrl(req) }));
+    res.type('html').send(injectSeo(renderVitrine(html, settings), { settings, hours, baseUrl: publicBaseUrl(req) }));
   } catch (error) {
-    // Sem banco a loja ainda abre; so fica sem os dados estruturados.
+    // Sem banco a loja ainda abre, com os textos padrao e sem dados estruturados.
     console.warn(`[seo] Pagina sem dados estruturados: ${error.message}`);
-    res.type('html').send(html);
+    res.type('html').send(renderVitrine(html, null));
   }
 }
 

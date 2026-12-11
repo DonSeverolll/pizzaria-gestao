@@ -6,6 +6,8 @@
 // atualiza a carteira pre-calculada do CRM (crmCustomers).
 const crypto = require('node:crypto');
 
+const { orderCodePrefix } = require('../../../config');
+
 const { getDb, now, toRow, rowsOf, reserveId, docId, keyOf, FieldValue } = require('../client');
 const { createDb } = require('../lifecycle');
 const { incrementCustomerOrders } = require('./people');
@@ -21,7 +23,7 @@ function randomCode() {
   for (let i = 0; i < ORDER_CODE_LENGTH; i += 1) {
     suffix += ORDER_CODE_ALPHABET[crypto.randomInt(ORDER_CODE_ALPHABET.length)];
   }
-  return `PL-${suffix}`;
+  return `${orderCodePrefix}-${suffix}`;
 }
 
 // Mesma chave de cliente do CRM SQL: telefone, depois login, depois nome.
@@ -59,7 +61,7 @@ async function createOrder({
     const candidates = Array.from({ length: CODE_CANDIDATES }, randomCode);
     const codeSnapshots = await Promise.all(candidates.map((code) => tx.get(db().collection('orderCodes').doc(code))));
     const freeIndex = codeSnapshots.findIndex((snapshot) => !snapshot.exists);
-    const orderCode = freeIndex >= 0 ? candidates[freeIndex] : `PL-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+    const orderCode = freeIndex >= 0 ? candidates[freeIndex] : `${orderCodePrefix}-${Date.now().toString(36).toUpperCase().slice(-6)}`;
 
     const order = {
       id: reserved.id,

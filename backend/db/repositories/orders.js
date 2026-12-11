@@ -1,6 +1,8 @@
 // Pedidos (orders) e seus itens (order_items).
 const crypto = require('node:crypto');
 
+const { orderCodePrefix } = require('../../config');
+
 const { run, get, all } = require('../connection');
 const { createDb } = require('../lifecycle');
 
@@ -18,7 +20,7 @@ async function generateOrderCode() {
       suffix += ORDER_CODE_ALPHABET[crypto.randomInt(ORDER_CODE_ALPHABET.length)];
     }
 
-    const code = `PL-${suffix}`;
+    const code = `${orderCodePrefix}-${suffix}`;
     const existing = await get('SELECT id FROM orders WHERE order_code = ?', [code]);
     if (!existing) {
       return code;
@@ -26,7 +28,7 @@ async function generateOrderCode() {
   }
 
   // Colidiu 10 vezes (praticamente impossivel): cai para algo garantidamente unico.
-  return `PL-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+  return `${orderCodePrefix}-${Date.now().toString(36).toUpperCase().slice(-6)}`;
 }
 
 async function createOrder({

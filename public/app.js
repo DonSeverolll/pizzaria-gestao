@@ -355,7 +355,7 @@ async function loadStoreSettings() {
       storeBrandSubtitle.textContent = data.phone ? `Contato: ${data.phone}` : 'Pizza artesanal';
     }
     if (storeAddressText) {
-      storeAddressText.innerHTML = `${escapeHtml(data.address || 'Santo Amaro, Recife - PE')}<br />${data.isOpen ? 'Aberto e pronto para receber você com o melhor sabor.' : 'Loja fechada no momento.'}`;
+      storeAddressText.innerHTML = `${escapeHtml(data.address || data.city || '')}<br />${data.isOpen ? 'Aberto e pronto para receber você com o melhor sabor.' : 'Loja fechada no momento.'}`;
     }
 
     applyStoreOpenState(data.isOpen);

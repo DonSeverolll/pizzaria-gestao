@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>PL Pizza | Pizza artesanal em Recife</title>
+    <title>{{titulo}}</title>
     <meta
       name="description"
-      content="PL Pizza: pizzas artesanais em Santo Amaro, Recife. Peça pelo site com delivery, retirada ou para comer no local."
+      content="{{descricao}}"
     />
     <meta name="theme-color" content="#e3262e" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -21,9 +21,9 @@
     <!-- ============================================================ Topo -->
     <header class="site-header" id="top">
       <div class="nav-float">
-        <a class="nav-brand" href="#top" aria-label="PL Pizza, voltar ao início">
+        <a class="nav-brand" href="#top" aria-label="{{nome}}, voltar ao início">
           <img class="nav-brand__logo" id="storeBrandLogo" src="/logo-pl-real.png" alt="" />
-          <span class="nav-brand__name" id="storeBrandName">PL Pizza</span>
+          <span class="nav-brand__name" id="storeBrandName">{{nome}}</span>
         </a>
 
         <nav class="nav-links" aria-label="Menu principal">
@@ -144,7 +144,7 @@
         </div>
 
         <div class="hero-poster__inner">
-          <p class="eyebrow-bracket">Massa artesanal · Santo Amaro, Recife</p>
+          <p class="eyebrow-bracket">{{selo}}</p>
           <h1 id="heroTitle" class="display display--hero">
             <span class="display__line">Pizza</span>
             <span class="display__line display__line--with-art">
@@ -155,7 +155,7 @@
             <span class="display__line display__line--paren">(feita na hora)</span>
           </h1>
           <p class="hero-poster__lead">
-            Massa artesanal, ingredientes selecionados e sabor que encanta. Peça agora e aproveite o melhor da pizza em Recife.
+            {{chamada}}
           </p>
           <div class="hero-poster__cta">
             <a href="#cardapio" class="ticket-btn" data-nav="cardapio">Ver cardápio</a>
@@ -273,7 +273,7 @@
           <div class="checkout-panel comanda">
             <div class="comanda__head">
               <h3>Resumo do pedido</h3>
-              <span class="comanda__stamp">PL Pizza</span>
+              <span class="comanda__stamp">{{nome}}</span>
             </div>
             <div id="cartItems" class="cart-items" aria-live="polite"></div>
             <div class="order-summary">
@@ -376,14 +376,15 @@
         <div class="visit__ticket">
           <div class="visit__copy">
             <p class="eyebrow-bracket">Local da pizzaria</p>
-            <h2 id="visitTitle" class="display display--section">Visite<br />a PL</h2>
+            <h2 id="visitTitle" class="display display--section">Visite<br />a pizzaria</h2>
             <p id="storeAddressText" class="visit__address">
-              R. Tamôios, 99 - Santo Amaro, Recife - PE, 50100-420<br />
+              {{endereco}}<br />
               Aberto e pronto para receber você com o melhor sabor.
             </p>
             <a
               class="ticket-btn"
-              href="https://www.google.com/maps/place/PL+Pizzas/@-8.0445681,-34.8874404,17z/data=!3m1!4b1!4m6!3m5!1s0x7ab199a88eb66c1:0xec558d5cf6343cc3!8m2!3d-8.0445681!4d-34.8848655!16s%2Fg%2F11nx2d9429?entry=ttu&g_ep=EgoyMDI2MDgxMi4wIKXMDSoASAFQAw%3D%3D"
+              id="storeMapLink"
+              href="{{mapa}}"
               target="_blank"
               rel="noreferrer"
             >
@@ -394,7 +395,7 @@
           <div class="visit__qr">
             <p class="eyebrow-bracket">Peça pelo celular</p>
             <div class="qr-box">
-              <img id="siteQrCode" src="" alt="QR code do cardápio da PL Pizza" />
+              <img id="siteQrCode" src="" alt="QR code do cardápio da {{nome}}" />
             </div>
             <a id="siteQrLink" class="pill pill--outline pill--full" href="/" target="_blank" rel="noreferrer">Abrir cardápio</a>
           </div>
@@ -437,8 +438,8 @@
     <footer class="site-footer">
       <div class="site-footer__inner">
         <div class="site-footer__brand">
-          <span class="site-footer__wordmark">PL Pizza</span>
-          <p>Pizza artesanal em Santo Amaro, Recife.</p>
+          <span class="site-footer__wordmark">{{nome}}</span>
+          <p>{{rodape}}</p>
         </div>
         <nav class="site-footer__cols" aria-label="Rodapé">
           <div>
@@ -452,11 +453,12 @@
             <h3>A pizzaria</h3>
             <a href="#local">Endereço</a>
             <a href="#duvidas">Dúvidas</a>
+            {{instagram_link}}
             <a href="/admin">Área da equipe</a>
           </div>
         </nav>
       </div>
-      <p class="site-footer__legal">© PL Pizza. Preços e disponibilidade sujeitos a alteração.</p>
+      <p class="site-footer__legal">© {{nome}}. Preços e disponibilidade sujeitos a alteração.</p>
     </footer>
 
     <!-- Botao do WhatsApp: aparece quando a loja tem WhatsApp cadastrado. -->

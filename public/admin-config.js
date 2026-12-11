@@ -33,6 +33,10 @@ async function loadSettings() {
   settingsForm.pixKey.value = data.pix_key || '';
   settingsForm.pixOwnerName.value = data.pix_owner_name || '';
   settingsForm.pixCity.value = data.pix_city || '';
+  settingsForm.city.value = data.city || '';
+  settingsForm.tagline.value = data.tagline || '';
+  settingsForm.mapsUrl.value = data.maps_url || '';
+  settingsForm.instagramUrl.value = data.instagram_url || '';
   settingsForm.isOpen.checked = Boolean(Number(data.is_open ?? 1));
   settingsForm.deliveryFee.value = data.delivery_fee ?? 9.9;
   settingsForm.deliveryRule.value = data.delivery_rule || 'fixed';
@@ -108,6 +112,10 @@ if (settingsForm) {
           pixKey: settingsForm.pixKey.value,
           pixOwnerName: settingsForm.pixOwnerName.value,
           pixCity: settingsForm.pixCity.value,
+          city: settingsForm.city.value,
+          tagline: settingsForm.tagline.value,
+          mapsUrl: settingsForm.mapsUrl.value,
+          instagramUrl: settingsForm.instagramUrl.value,
           isOpen: settingsForm.isOpen.checked,
           deliveryFee: Number(settingsForm.deliveryFee.value || 0),
           deliveryRule: settingsForm.deliveryRule.value,

@@ -469,6 +469,53 @@ test('seo: dados estruturados, robots.txt, sitemap e pagina de acompanhamento', 
   assert.match(tracking.data, /Acompanhar pedido/);
 });
 
+test('vitrine: textos da pagina inicial vem do cadastro da loja', async () => {
+  const before = await api('GET', '/');
+  assert.doesNotMatch(before.data, /\{\{[a-z_]+\}\}/, 'nenhum marcador sobra na pagina');
+  assert.match(before.data, /Santo Amaro, Recife/);
+
+  const current = (await api('GET', '/api/store/settings', { token: ownerToken })).data;
+  const base = { companyName: current.company_name, pixKey: current.pix_key, isOpen: true, deliveryFee: current.delivery_fee, address: current.address };
+
+  const badLink = await api('POST', '/api/store/settings', { token: ownerToken, body: { ...base, mapsUrl: 'javascript:alert(1)' } });
+  assert.equal(badLink.status, 400);
+
+  const saved = await api('POST', '/api/store/settings', {
+    token: ownerToken,
+    body: {
+      ...base,
+      companyName: 'Forno <Bom>',
+      city: 'Boa Viagem, Recife',
+      tagline: 'Fermentação natural de 48 horas.',
+      mapsUrl: 'https://maps.app.goo.gl/abc',
+      instagramUrl: 'https://instagram.com/fornobom',
+    },
+  });
+  assert.equal(saved.status, 200);
+
+  const home = (await api('GET', '/')).data;
+  assert.match(home, /<title>Forno &lt;Bom&gt; \| Pizza artesanal em Recife<\/title>/);
+  assert.match(home, /Massa artesanal · Boa Viagem, Recife/);
+  assert.match(home, /Fermentação natural de 48 horas\./);
+  assert.match(home, /href="https:\/\/maps\.app\.goo\.gl\/abc"/);
+  assert.match(home, /href="https:\/\/instagram\.com\/fornobom"/);
+  assert.doesNotMatch(home, /Forno <Bom>/, 'nome escapado');
+
+  const publicSettings = (await api('GET', '/api/store/public-settings')).data;
+  assert.equal(publicSettings.city, 'Boa Viagem, Recife');
+  assert.equal(publicSettings.instagramUrl, 'https://instagram.com/fornobom');
+
+  // Quem salva sem mandar os campos da vitrine nao apaga o que ja existe.
+  await api('POST', '/api/store/settings', { token: ownerToken, body: { ...base, companyName: current.company_name } });
+  const kept = (await api('GET', '/api/store/settings', { token: ownerToken })).data;
+  assert.equal(kept.city, 'Boa Viagem, Recife');
+
+  await api('POST', '/api/store/settings', {
+    token: ownerToken,
+    body: { ...base, city: current.city || '', tagline: '', mapsUrl: '', instagramUrl: '' },
+  });
+});
+
 test('modo dev: conta unica, invisivel para os outros e libera ou bloqueia areas', async () => {
   const db = require('../backend/db');
   const first = await db.setDevAccount({ username: 'Dev Antigo', name: 'Dev Antigo', password: 'senha-dev-antiga-123' });

@@ -47,6 +47,10 @@ router.get(
       // Numero no formato wa.me (so digitos, com DDI), ou null.
       whatsapp: numeroWhatsapp(settings.phone),
       address: settings.address,
+      city: settings.city || '',
+      tagline: settings.tagline || '',
+      mapsUrl: settings.maps_url || '',
+      instagramUrl: settings.instagram_url || '',
       isOpen: Boolean(Number(settings.is_open)),
       deliveryFee: Number(settings.delivery_fee || 0),
       deliveryRule: settings.delivery_rule || 'fixed',

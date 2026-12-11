@@ -32,7 +32,12 @@ function buildJsonLd({ settings, hours, baseUrl }) {
     data.logo = logo;
   }
   if (settings?.phone) data.telephone = String(settings.phone);
-  if (settings?.address) data.address = { '@type': 'PostalAddress', streetAddress: String(settings.address), addressCountry: 'BR' };
+  if (settings?.address || settings?.city) {
+    data.address = { '@type': 'PostalAddress', addressCountry: 'BR' };
+    if (settings.address) data.address.streetAddress = String(settings.address);
+    if (settings.city) data.address.addressLocality = String(settings.city);
+  }
+  if (/^https:\/\//i.test(String(settings?.instagram_url || ''))) data.sameAs = [String(settings.instagram_url)];
 
   const opening = (hours || [])
     .filter((entry) => Number(entry.enabled) && DAYS[Number(entry.day_of_week)] && entry.open_time && entry.close_time)
