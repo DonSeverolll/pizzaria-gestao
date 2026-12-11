@@ -2,12 +2,15 @@
 //
 // Para criar uma nova area da API, crie um arquivo em backend/routes/ e
 // registre-o abaixo com app.use('/api', ...).
+const fs = require('node:fs');
 const path = require('node:path');
 const express = require('express');
 
 const config = require('./config');
 const { securityHeaders, limiters } = require('./http/security');
 const { errorHandler } = require('./http/errors');
+const { injectSeo, robotsTxt, sitemapXml } = require('./services/seo');
+const { publicBaseUrl } = require('./services/urls');
 
 // Paginas do painel servidas tambem sem a extensao .html.
 const ADMIN_PAGES = [
@@ -22,6 +25,32 @@ const ADMIN_PAGES = [
   'admin-pdv',
   'admin-funcionarios',
 ];
+
+// Paginas publicas alem da loja.
+const PUBLIC_PAGES = ['pedido'];
+
+// index.html lido uma vez; o SEO e montado a cada requisicao com os dados
+// atuais da loja (nome, telefone, endereco, horarios).
+let indexHtmlCache = null;
+function indexHtml() {
+  if (!indexHtmlCache) {
+    indexHtmlCache = fs.readFileSync(path.join(config.publicDir, 'index.html'), 'utf8');
+  }
+  return indexHtmlCache;
+}
+
+async function renderStorefront(req, res) {
+  const html = indexHtml();
+  try {
+    const db = require('./db');
+    const [settings, hours] = await Promise.all([db.getStoreSettings(), db.getStoreHours()]);
+    res.type('html').send(injectSeo(html, { settings, hours, baseUrl: publicBaseUrl(req) }));
+  } catch (error) {
+    // Sem banco a loja ainda abre; so fica sem os dados estruturados.
+    console.warn(`[seo] Pagina sem dados estruturados: ${error.message}`);
+    res.type('html').send(html);
+  }
+}
 
 function createApp() {
   const app = express();
@@ -61,12 +90,22 @@ function createApp() {
     res.status(404).json({ message: 'Rota não encontrada.' });
   });
 
-  app.use(express.static(config.publicDir, { index: 'index.html', extensions: ['html'] }));
+  app.get('/robots.txt', (req, res) => {
+    res.type('text/plain').send(robotsTxt(publicBaseUrl(req)));
+  });
+  app.get('/sitemap.xml', (req, res) => {
+    res.type('application/xml').send(sitemapXml(publicBaseUrl(req)));
+  });
+  app.get(['/', '/index.html'], limiters.pages, renderStorefront);
+
+  app.use(express.static(config.publicDir, { index: false, extensions: ['html'] }));
 
   app.get('/{*caminho}', limiters.pages, (req, res) => {
     const page = req.path.replace(/^\/+/, '').replace(/\.html$/, '');
-    const file = ADMIN_PAGES.includes(page) ? `${page}.html` : 'index.html';
-    res.sendFile(path.join(config.publicDir, file));
+    if (ADMIN_PAGES.includes(page) || PUBLIC_PAGES.includes(page)) {
+      return res.sendFile(path.join(config.publicDir, `${page}.html`));
+    }
+    return renderStorefront(req, res);
   });
 
   app.use(errorHandler);
@@ -74,4 +113,4 @@ function createApp() {
   return app;
 }
 
-module.exports = { createApp, ADMIN_PAGES };
+module.exports = { createApp, ADMIN_PAGES, PUBLIC_PAGES };

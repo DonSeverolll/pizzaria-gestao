@@ -47,6 +47,8 @@ async function createOrder({
   paymentReference,
   notes,
   origin = 'site',
+  marketingSource = null,
+  marketingCampaign = null,
 }) {
   await createDb();
   const createdAt = now();
@@ -74,6 +76,8 @@ async function createOrder({
       order_code: orderCode,
       notes: notes || null,
       origin,
+      marketing_source: marketingSource || null,
+      marketing_campaign: marketingCampaign || null,
       created_at: createdAt,
       updated_at: createdAt,
       items: (items || []).map((item, index) => ({

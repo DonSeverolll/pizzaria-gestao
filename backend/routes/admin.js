@@ -3,7 +3,10 @@
 const express = require('express');
 
 const db = require('../db');
-const { authMiddleware, requirePermission, requireOwner, isOwner, ROLE_LABELS } = require('../auth');
+const { authMiddleware, requirePermission, requireOwner, isOwner, hasPermission, ROLE_LABELS } = require('../auth');
+const config = require('../config');
+const { buildDashboard, queryRange } = require('../services/dashboard');
+const { diagnosticar } = require('../services/diagnostico');
 const { handle, badRequest, notFound, conflict } = require('../http/errors');
 const { cleanText, positiveId } = require('../http/validation');
 
@@ -471,6 +474,38 @@ router.get(
     const period = ['today', '7d', 'month', 'custom'].includes(req.query.period) ? req.query.period : 'today';
     const dateParam = (value) => (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined);
     res.json(await db.getSalesReport({ period, from: dateParam(req.query.from), to: dateParam(req.query.to) }));
+  })
+);
+
+// --------------------------------------------------------------- Dashboard
+
+// Toda a equipe que ve pedidos ve a fila e o movimento; valores em reais so
+// para quem tem a permissao "lucro" (dono e gerente).
+router.get(
+  '/dashboard',
+  authMiddleware,
+  requirePermission('pedidos'),
+  handle('Erro ao carregar o dashboard.', async (req, res) => {
+    const days = [7, 14, 30].includes(Number(req.query.days)) ? Number(req.query.days) : 7;
+    const { start, end } = queryRange(days);
+    const orders = await db.getOrdersBetween(start, end);
+    res.json(buildDashboard(orders, { days, includeRevenue: hasPermission(req.user.role, 'lucro') }));
+  })
+);
+
+// O que falta configurar para a loja vender por completo.
+router.get(
+  '/admin/diagnostico',
+  authMiddleware,
+  requireOwner,
+  handle('Erro ao gerar o diagnóstico.', async (req, res) => {
+    res.json(
+      diagnosticar({
+        provider: db.currentProvider(),
+        settings: await db.getStoreSettings(),
+        isProduction: config.isProduction,
+      })
+    );
   })
 );
 

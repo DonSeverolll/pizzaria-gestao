@@ -43,11 +43,13 @@ async function createOrder({
   paymentReference,
   notes,
   origin = 'site',
+  marketingSource = null,
+  marketingCampaign = null,
 }) {
   await createDb();
   const orderCode = await generateOrderCode();
   const orderResult = await run(
-    `INSERT INTO orders (customer_id, customer_name, customer_login, customer_phone, status, delivery_location, payment_method, total_value, payment_provider, payment_reference, order_code, notes, origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO orders (customer_id, customer_name, customer_login, customer_phone, status, delivery_location, payment_method, total_value, payment_provider, payment_reference, order_code, notes, origin, marketing_source, marketing_campaign) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       customerId || null,
       customerName,
@@ -62,6 +64,8 @@ async function createOrder({
       orderCode,
       notes || null,
       origin,
+      marketingSource || null,
+      marketingCampaign || null,
     ]
   );
 

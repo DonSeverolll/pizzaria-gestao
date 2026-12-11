@@ -5,6 +5,26 @@ e painel administrativo com pedidos, PDV de balcão, produtos, estoque, mesas,
 caixa, CRM, relatório de vendas, funcionários com perfis de acesso e
 configurações da loja.
 
+## Ferramentas para vender o site completo
+
+Trazidas do projeto do flat (FlatLu.Carneiros) e adaptadas para pedidos de
+pizzaria:
+
+| Ferramenta | Onde | Precisa configurar |
+| --- | --- | --- |
+| **Botão do WhatsApp** "Peça pelo WhatsApp" na loja e na página do pedido | vitrine | só o WhatsApp da loja em Configurações |
+| **Enviar pedido no WhatsApp** com o resumo pronto, depois do checkout | vitrine | idem |
+| **Acompanhar pedido** em `/pedido?codigo=PL-XXXXXX`, atualiza sozinho | vitrine | nada |
+| **Avisar no WhatsApp** em cada pedido, com a mensagem da etapa e o link de acompanhamento | painel › Pedidos | nada |
+| **Aviso automático** ao cliente quando o pedido muda de etapa (WhatsApp Cloud API) | servidor | `WHATSAPP_*` (opcional, ver `.env.example`) |
+| **Dashboard**: pedidos e faturamento de hoje vs ontem, faturamento por dia, horário de pico, fila da cozinha, origem dos pedidos, pagamentos e mais vendidos | painel › Dashboard | nada (`STORE_TIMEZONE` opcional) |
+| **Origem dos pedidos**: Instagram, anúncio Meta/Google, Google orgânico, direto, balcão (UTM, gclid, fbclid e site de origem) | pedidos e dashboard | nada; use links com `?utm_source=instagram` nas campanhas |
+| **SEO**: dados estruturados de restaurante (schema.org), Open Graph, `robots.txt` e `sitemap.xml`, tudo a partir do cadastro da loja | `/`, `/robots.txt`, `/sitemap.xml` | `PUBLIC_BASE_URL` |
+| **Pronto para vender?** diagnóstico do que falta configurar (Pix, cartão, fotos, WhatsApp, banco, segredos) | painel › Configurações (dono) | nada |
+
+Valores em reais no dashboard só aparecem para perfis com acesso ao lucro
+(dono e gerente); a cozinha vê a fila e o movimento.
+
 ## Requisitos
 
 - **Node.js 26 LTS** (versão fixada em `.nvmrc` e em `engines`)
@@ -52,6 +72,12 @@ backend/
   services/
     checkout.js            regras comuns a todo pedido (loja aberta, cliente, entrega)
     urls.js                URL pública do site
+    attribution.js         origem do pedido (UTM, anúncio, Instagram, Google)
+    dashboard.js           números do dashboard, no fuso da loja
+    diagnostico.js         o que falta configurar para vender
+    notifications.js       aviso ao cliente quando o pedido muda de etapa
+    seo.js                 JSON-LD, Open Graph, robots.txt e sitemap
+  whatsapp.js              links wa.me, mensagens por etapa e WhatsApp Cloud API
   routes/
     public.js              cardápio, dados da loja, acompanhamento de pedido
     auth.js                login, cadastro de cliente, sessão

@@ -345,6 +345,131 @@ test('paginas: SPA e painel administrativo', async () => {
 });
 
 // ---------------------------------------------------------------------------
+// Ferramentas trazidas do projeto do flat: WhatsApp, origem dos pedidos,
+// dashboard, SEO e diagnostico.
+
+test('whatsapp, origem do pedido e dashboard', async () => {
+  const current = (await api('GET', '/api/store/settings', { token: ownerToken })).data;
+  await api('POST', '/api/store/settings', {
+    token: ownerToken,
+    body: {
+      companyName: current.company_name,
+      phone: '(81) 99999-0000',
+      address: current.address,
+      pixKey: current.pix_key,
+      pixOwnerName: current.pix_owner_name,
+      pixCity: current.pix_city,
+      isOpen: true,
+      deliveryFee: current.delivery_fee,
+      deliveryRule: current.delivery_rule,
+    },
+  });
+
+  const publicSettings = await api('GET', '/api/store/public-settings');
+  assert.equal(publicSettings.data.whatsapp, '5581999990000');
+
+  const menu = (await api('GET', '/api/menu')).data;
+  const created = await api('POST', '/api/orders', {
+    body: {
+      customerName: 'Joana Campanha',
+      customerPhone: '81988887777',
+      orderMode: 'retirada',
+      items: [{ productId: menu[0].id, quantity: 2 }],
+      attribution: { utm_source: 'instagram', utm_medium: 'paid_social', utm_campaign: 'promo-sexta', referrer: 'javascript:alert(1)' },
+    },
+  });
+  assert.equal(created.status, 201);
+  assert.equal(created.data.order.marketing_source, 'META_ADS');
+  assert.equal(created.data.order.marketing_campaign, 'promo-sexta');
+
+  const junk = await api('POST', '/api/orders', {
+    body: { orderMode: 'retirada', items: [{ productId: menu[0].id }], attribution: 'nao-e-objeto' },
+  });
+  assert.equal(junk.status, 201);
+  assert.equal(junk.data.order.marketing_source, 'SITE');
+
+  const orders = (await api('GET', '/api/orders', { token: ownerToken })).data;
+  const listed = orders.find((order) => order.id === created.data.order.id);
+  assert.match(listed.whatsapp_link, /^https:\/\/wa\.me\/5581988887777\?text=/);
+  assert.match(decodeURIComponent(listed.whatsapp_link), /Joana/);
+  assert.equal(listed.origem_label, 'Anúncio Meta (Instagram/Facebook)');
+
+  // Sem WHATSAPP_PROVIDER o aviso automatico fica desligado e o status muda igual.
+  const updated = await api('PATCH', `/api/orders/${created.data.order.id}/status`, {
+    token: ownerToken,
+    body: { status: 'pronto' },
+  });
+  assert.equal(updated.status, 200);
+  assert.equal(updated.data.status, 'pronto');
+  assert.deepEqual(updated.data.whatsapp, { enviado: false, motivo: 'desligado' });
+
+  process.env.WHATSAPP_PROVIDER = 'simulado';
+  try {
+    const simulated = await api('PATCH', `/api/orders/${created.data.order.id}/status`, {
+      token: ownerToken,
+      body: { status: 'em-entrega' },
+    });
+    assert.equal(simulated.data.whatsapp.enviado, true);
+    assert.equal(simulated.data.whatsapp.simulado, true);
+  } finally {
+    delete process.env.WHATSAPP_PROVIDER;
+  }
+
+  assert.equal((await api('GET', '/api/dashboard')).status, 401);
+  const dashboard = await api('GET', '/api/dashboard?days=30', { token: ownerToken });
+  assert.equal(dashboard.status, 200);
+  assert.equal(dashboard.data.days, 30);
+  assert.equal(dashboard.data.series.length, 30);
+  assert.ok(dashboard.data.today.orders >= 2);
+  assert.ok(dashboard.data.today.revenue > 0);
+  assert.ok(dashboard.data.sources.some((source) => source.key === 'META_ADS' && source.orders >= 1));
+  assert.ok(dashboard.data.topProducts.length >= 1);
+
+  // Cozinha ve o movimento, mas nao os valores em reais.
+  await api('POST', '/api/admin/users', {
+    token: ownerToken,
+    body: { username: 'cozinha-dash', password: 'senha-cozinha', role: 'cozinha' },
+  });
+  const kitchenToken = await login('cozinha-dash', 'senha-cozinha');
+  const kitchenView = await api('GET', '/api/dashboard', { token: kitchenToken });
+  assert.equal(kitchenView.status, 200);
+  assert.equal(kitchenView.data.includeRevenue, false);
+  assert.equal(kitchenView.data.today.revenue, undefined);
+  assert.ok(kitchenView.data.sources.every((source) => source.revenue === undefined));
+
+  assert.equal((await api('GET', '/api/admin/diagnostico', { token: kitchenToken })).status, 403);
+  const diag = await api('GET', '/api/admin/diagnostico', { token: ownerToken });
+  assert.equal(diag.status, 200);
+  assert.ok(diag.data.checks.find((item) => item.key === 'whatsapp').status === 'ok');
+  assert.ok(!JSON.stringify(diag.data).includes(process.env.JWT_SECRET || '@@nada@@'));
+});
+
+test('seo: dados estruturados, robots.txt, sitemap e pagina de acompanhamento', async () => {
+  const home = await api('GET', '/');
+  assert.equal(home.status, 200);
+  const jsonLd = home.data.match(/<script type="application\/ld\+json">(.*?)<\/script>/s);
+  assert.ok(jsonLd, 'home tem JSON-LD');
+  const data = JSON.parse(jsonLd[1]);
+  assert.equal(data['@type'], 'Restaurant');
+  assert.ok(data.name);
+  assert.match(home.data, /og:title/);
+
+  const robots = await api('GET', '/robots.txt');
+  assert.equal(robots.status, 200);
+  assert.match(robots.data, /Disallow: \/admin/);
+  assert.match(robots.data, /Sitemap: http/);
+
+  const sitemap = await api('GET', '/sitemap.xml');
+  assert.equal(sitemap.status, 200);
+  assert.match(sitemap.headers.get('content-type'), /xml/);
+  assert.match(sitemap.data, /<loc>http[^<]+\/pedido<\/loc>/);
+
+  const tracking = await api('GET', '/pedido');
+  assert.equal(tracking.status, 200);
+  assert.match(tracking.data, /Acompanhar pedido/);
+});
+
+// ---------------------------------------------------------------------------
 // Regressoes de seguranca (achados da revisao de seguranca).
 
 test('seguranca: cabecalhos e rotas desconhecidas', async () => {

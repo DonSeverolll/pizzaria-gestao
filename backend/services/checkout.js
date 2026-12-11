@@ -5,6 +5,7 @@ const { getStoreSettings, getCustomerByLogin } = require('../db');
 const { priceOrder } = require('../pricing');
 const { HttpError } = require('../http/errors');
 const { cleanText, cleanPhone } = require('../http/validation');
+const { atribuicaoDoPedido } = require('./attribution');
 
 const STORE_CLOSED_MESSAGE = 'A loja está fechada no momento e não pode receber pedidos.';
 
@@ -52,6 +53,8 @@ async function prepareOrderFromRequest(req) {
       notes: cleanText(body.notes, 500),
       items: priced.items,
       totalValue: priced.total,
+      // De onde veio o cliente (campanha, Instagram, Google...): painel e dashboard.
+      ...atribuicaoDoPedido(body.attribution, req.get('host')),
     },
   };
 }

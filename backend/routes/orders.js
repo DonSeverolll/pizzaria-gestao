@@ -12,13 +12,18 @@ const {
   getCustomerByLogin,
   getCashRegister,
   addCashMovement,
+  getStoreSettings,
 } = require('../db');
+const { linkWhatsapp, mensagemStatus } = require('../whatsapp');
+const { CANAIS } = require('../services/attribution');
+const { publicBaseUrl } = require('../services/urls');
 const { authMiddleware, optionalAuth, requireAuth, requirePermission, hasPermission, isOwner } = require('../auth');
 const { priceOrder } = require('../pricing');
 const { handle, badRequest, notFound, HttpError } = require('../http/errors');
 const { limiters } = require('../http/security');
 const { cleanText, positiveId } = require('../http/validation');
 const { prepareOrderFromRequest, assertStoreOpen } = require('../services/checkout');
+const { avisarClienteDoStatus } = require('../services/notifications');
 
 const router = express.Router();
 
@@ -47,7 +52,17 @@ router.get(
   authMiddleware,
   requirePermission('pedidos'),
   handle('Erro ao buscar pedidos.', async (req, res) => {
-    res.json(await attachItems(await getOrders()));
+    const [orders, settings] = await Promise.all([getOrders().then(attachItems), getStoreSettings()]);
+    const context = { loja: settings?.company_name || 'PL Pizza', baseUrl: publicBaseUrl(req) };
+    // Para o painel: link "avisar no WhatsApp" com a mensagem da etapa atual
+    // e a origem do pedido em texto.
+    res.json(
+      orders.map((order) => ({
+        ...order,
+        whatsapp_link: linkWhatsapp(order.customer_phone, mensagemStatus(order, context)),
+        origem_label: order.origin === 'balcao' ? CANAIS.BALCAO : CANAIS[order.marketing_source] || null,
+      }))
+    );
   })
 );
 
@@ -70,7 +85,11 @@ router.patch(
 
     assertTransitionAllowed(req.user, current.status, status);
     await updateOrderStatus(id, status);
-    res.json(await getOrderById(id));
+    const order = await getOrderById(id);
+    // Aviso automatico ao cliente pelo WhatsApp (quando configurado). Nunca
+    // impede a mudanca de status; o resultado aparece no painel.
+    const whatsapp = current.status !== status ? await avisarClienteDoStatus(req, order) : { enviado: false, motivo: 'sem mudança' };
+    res.json({ ...order, whatsapp });
   })
 );
 

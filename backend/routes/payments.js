@@ -17,6 +17,7 @@ const { createPreference, getPayment } = require('../mercadopago');
 const { handle, badRequest } = require('../http/errors');
 const { limiters } = require('../http/security');
 const { prepareOrderFromRequest } = require('../services/checkout');
+const { avisarClienteDoStatus } = require('../services/notifications');
 const { publicBaseUrl } = require('../services/urls');
 
 const router = express.Router();
@@ -147,7 +148,10 @@ router.post('/payments/mercadopago/webhook', async (req, res) => {
     if (payment.status === 'approved') {
       const amountMatches = Math.abs(Number(payment.transaction_amount) - Number(order.total_value)) < 0.01;
       if (amountMatches && payment.currency_id === 'BRL') {
-        await markOrderPaid(order.id);
+        // O Mercado Pago repete o aviso: so avisa o cliente na primeira vez.
+        if (await markOrderPaid(order.id)) {
+          await avisarClienteDoStatus(req, order.id);
+        }
       } else {
         console.warn(`[pagamento] Valor do pagamento ${paymentId} nao confere com o pedido ${order.id}; mantido aguardando.`);
       }

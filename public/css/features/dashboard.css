@@ -1,0 +1,215 @@
+/* Painel: dashboard da operacao (/admin) e diagnostico (/admin-config). */
+
+.dash {
+  margin-bottom: var(--space-6, 28px);
+}
+
+.dash-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.dash-toolbar h2,
+.dash-section-title {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.dash-section-title {
+  margin: 8px 0 14px;
+}
+
+.dash-periods {
+  display: flex;
+  gap: 8px;
+}
+
+.dash-trend {
+  display: block;
+  margin-top: 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.dash-trend.is-up { color: var(--pl-basil); }
+.dash-trend.is-down { color: var(--pl-red); }
+
+.dash-queue {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.dash-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.dash-chip strong {
+  font-size: 1rem;
+  color: var(--text);
+}
+
+.dash-chip.is-active {
+  border-color: var(--pl-red);
+  color: var(--pl-red);
+}
+
+.dash-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.dash-card {
+  margin: 0;
+  min-width: 0;
+}
+
+.dash-card h3 {
+  margin: 0 0 14px;
+  font-size: 0.95rem;
+}
+
+.dash-card--wide {
+  grid-column: span 3;
+}
+
+.dash-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 180px;
+  overflow-x: auto;
+}
+
+.dash-bar {
+  display: flex;
+  flex: 1 0 22px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+  min-width: 22px;
+}
+
+.dash-bar__fill {
+  width: 100%;
+  min-height: 2px;
+  border-radius: 6px 6px 2px 2px;
+  background: var(--pl-red);
+}
+
+.dash-bars--hours .dash-bar__fill {
+  background: var(--pl-cheese);
+}
+
+.dash-bar__value,
+.dash-bar__label {
+  font-size: 0.65rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.dash-bar__label {
+  margin-top: 4px;
+}
+
+.dash-list {
+  display: grid;
+  gap: 12px;
+}
+
+.dash-row__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+
+.dash-row__head strong {
+  white-space: nowrap;
+}
+
+.dash-row__track {
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.dash-row__track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--pl-red);
+}
+
+/* Diagnostico em Configuracoes */
+.diag-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.diag-item {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  align-items: start;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.diag-item__badge {
+  grid-row: span 2;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.diag-item[data-status='ok'] .diag-item__badge { background: var(--pl-basil-soft); color: var(--pl-basil); }
+.diag-item[data-status='aviso'] .diag-item__badge { background: #fff1c7; color: #7a5600; }
+.diag-item[data-status='pendente'] .diag-item__badge { background: var(--red-soft); color: var(--pl-red-deep); }
+
+.diag-item small {
+  color: var(--muted);
+}
+
+.whatsapp-button {
+  border-color: #1f9d55 !important;
+  color: #1f7a45 !important;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.order-notice:empty {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .dash-grid { grid-template-columns: 1fr; }
+  .dash-card--wide { grid-column: auto; }
+}

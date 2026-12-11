@@ -114,6 +114,7 @@ if (settingsForm) {
         }),
       });
       storeMessage.textContent = 'Configurações da loja atualizadas com sucesso.';
+      loadDiagnostico();
     } catch (error) {
       storeMessage.textContent = error.message;
     }
@@ -225,6 +226,33 @@ if (uploadLogoButton) {
   });
 }
 
-loadSettings();
+const DIAG_BADGES = { ok: 'Pronto', aviso: 'Atenção', pendente: 'Falta' };
+
+// O que falta para a loja vender por completo (GET /api/admin/diagnostico).
+async function loadDiagnostico() {
+  const summary = document.getElementById('diagSummary');
+  const list = document.getElementById('diagList');
+  if (!summary || !list) return;
+  try {
+    const data = await apiFetch('/api/admin/diagnostico', { errorMessage: 'Erro ao carregar o diagnóstico.' });
+    summary.textContent = data.pronto
+      ? 'Tudo pronto: a loja já pode vender por todos os canais.'
+      : `${data.pendentes} item(ns) para configurar. A loja funciona, mas esses recursos ficam desligados.`;
+    list.innerHTML = data.checks
+      .map(
+        (item) => `
+          <li class="diag-item" data-status="${escapeHtml(item.status)}">
+            <span class="diag-item__badge">${escapeHtml(DIAG_BADGES[item.status] || item.status)}</span>
+            <strong>${escapeHtml(item.label)}</strong>
+            <small>${escapeHtml(item.detail)}</small>
+          </li>`
+      )
+      .join('');
+  } catch (error) {
+    summary.textContent = error.message;
+  }
+}
+
+loadSettings().then(loadDiagnostico, loadDiagnostico);
 loadHours();
 loadCashRegister();

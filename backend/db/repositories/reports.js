@@ -173,7 +173,19 @@ async function getCrmCustomers() {
     .sort((a, b) => b.totalSpent - a.totalSpent);
 }
 
+// Pedidos (com itens) entre duas datas, para o dashboard.
+async function getOrdersBetween(start, end) {
+  await createDb();
+  return attachItems(
+    await all('SELECT * FROM orders WHERE created_at >= ? AND created_at <= ? ORDER BY created_at DESC', [
+      toSqlTimestamp(start),
+      toSqlTimestamp(end),
+    ])
+  );
+}
+
 module.exports = {
   getSalesReport,
+  getOrdersBetween,
   getCrmCustomers,
 };

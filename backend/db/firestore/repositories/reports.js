@@ -111,4 +111,22 @@ async function getCrmCustomers() {
     .sort((a, b) => b.totalSpent - a.totalSpent);
 }
 
-module.exports = { getSalesReport, getCrmCustomers };
+// Pedidos (itens embutidos) entre duas datas, para o dashboard.
+async function getOrdersBetween(start, end) {
+  await createDb();
+  const orders = rowsOf(
+    await db()
+      .collection('orders')
+      .where('created_at', '>=', Timestamp.fromDate(start))
+      .where('created_at', '<=', Timestamp.fromDate(end))
+      .orderBy('created_at', 'desc')
+      .get()
+  );
+  return orders.map((order) => ({ ...order, items: order.items || [] }));
+}
+
+module.exports = {
+  getSalesReport,
+  getCrmCustomers,
+  getOrdersBetween,
+};
