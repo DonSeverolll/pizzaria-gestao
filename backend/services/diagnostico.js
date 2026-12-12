@@ -2,6 +2,7 @@
 // ve no painel o que ja esta pronto para vender e o que falta configurar,
 // sem abrir a Vercel. Nunca devolve o valor de um segredo, so se existe.
 const whatsapp = require('../whatsapp');
+const instagram = require('../instagram');
 
 const has = (name, env) => Boolean(String(env[name] || '').trim());
 
@@ -77,7 +78,7 @@ function diagnosticar({ provider, settings, env = process.env, isProduction = fa
   const wa = whatsapp.configuracao(env);
   const faltando = whatsapp.pendencias(wa);
   if (!wa.modo) {
-    checks.push(check('whatsapp-api', 'Avisos automáticos no WhatsApp', 'pendente', 'Opcional: WHATSAPP_PROVIDER=meta com as credenciais da Cloud API.'));
+    checks.push(check('whatsapp-api', 'Avisos automáticos no WhatsApp', 'pendente', 'Opcional: ligue o WhatsApp em Configurações > Integrações.'));
   } else if (wa.modo === 'simulado') {
     checks.push(check('whatsapp-api', 'Avisos automáticos no WhatsApp', 'aviso', 'Modo simulado: as mensagens só aparecem no log.'));
   } else if (faltando.length) {
@@ -93,14 +94,33 @@ function diagnosticar({ provider, settings, env = process.env, isProduction = fa
   // Central de Atendimento: recebe mensagens pelo webhook da Meta.
   checks.push(
     has('WHATSAPP_VERIFY_TOKEN', env) && has('WHATSAPP_APP_SECRET', env)
-      ? check('atendimento', 'Central de Atendimento', 'ok', 'Webhook do WhatsApp configurado: as mensagens chegam no painel.')
-      : check('atendimento', 'Central de Atendimento', 'aviso', 'Opcional: defina WHATSAPP_VERIFY_TOKEN e WHATSAPP_APP_SECRET e cadastre o webhook na Meta.')
+      ? check('atendimento', 'Central de Atendimento', 'ok', 'Webhook da Meta configurado: as mensagens chegam no painel.')
+      : check('atendimento', 'Central de Atendimento', 'aviso', 'Opcional: cole a chave secreta do app e o token de verificação em Configurações > Integrações e cadastre o webhook na Meta.')
   );
+
+  const ig = instagram.configuracao(env);
+  const faltaIg = instagram.pendencias(ig);
+  if (ig.ativo) {
+    checks.push(
+      faltaIg.length
+        ? check('instagram', 'Instagram Direct', 'aviso', `Falta ${faltaIg.join(', ')} em Configurações > Integrações.`)
+        : check('instagram', 'Instagram Direct', 'ok', 'As mensagens do Direct chegam na Central de Atendimento.')
+    );
+  }
+
+  const modoAgente = String(env.AGENTE_MODO || 'desligado');
+  if (modoAgente !== 'desligado') {
+    checks.push(
+      has('ANTHROPIC_API_KEY', env)
+        ? check('agente', 'Agente de atendimento (IA)', 'ok', modoAgente === 'automatico' ? 'Responde sozinho no atendimento.' : 'Sugere respostas no atendimento.')
+        : check('agente', 'Agente de atendimento (IA)', 'aviso', 'Ligado, mas sem a chave da Anthropic.')
+    );
+  }
 
   checks.push(
     has('META_ADS_ACCESS_TOKEN', env) && has('META_AD_ACCOUNT_ID', env)
       ? check('anuncios', 'Gasto dos anúncios da Meta', 'ok', 'Sincronização do gasto ligada em Retorno por anúncio.')
-      : check('anuncios', 'Gasto dos anúncios da Meta', 'aviso', 'Opcional: META_ADS_ACCESS_TOKEN e META_AD_ACCOUNT_ID puxam o gasto sozinhos. Sem eles, lance o gasto à mão.')
+      : check('anuncios', 'Gasto dos anúncios da Meta', 'aviso', 'Opcional: cole o ID da conta e o token dos anúncios em Configurações > Integrações. Sem eles, lance o gasto à mão.')
   );
 
   const pendentes = checks.filter((item) => item.status === 'pendente').length;

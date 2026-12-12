@@ -108,7 +108,7 @@ const preview = (text) => String(text || '').replace(/\s+/g, ' ').slice(0, 140);
  * Mensagem recebida do cliente. Cria a conversa na primeira mensagem.
  * Idempotente pelo id da Meta: o reenvio do mesmo webhook nao duplica nada.
  */
-async function recordInboundMessage({ waId, name, waMessageId, type = 'texto', body = '', createdAt, referral = null }) {
+async function recordInboundMessage({ waId, name, waMessageId, type = 'texto', body = '', createdAt, referral = null, channel = 'whatsapp' }) {
   await createDb();
   const when = stamp(createdAt);
   if (await get('SELECT id FROM chat_messages WHERE wa_message_id = ?', [waMessageId])) {
@@ -118,8 +118,8 @@ async function recordInboundMessage({ waId, name, waMessageId, type = 'texto', b
   let conversation = await getConversationByWaId(waId);
   if (!conversation) {
     await run(
-      `INSERT INTO conversations (wa_id, name, created_at, referral_source, referral_ad_id, referral_headline) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (wa_id) DO NOTHING`,
-      [String(waId), name || null, when, referral?.source || null, referral?.adId || null, referral?.headline || null]
+      `INSERT INTO conversations (wa_id, channel, name, created_at, referral_source, referral_ad_id, referral_headline) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (wa_id) DO NOTHING`,
+      [String(waId), channel === 'instagram' ? 'instagram' : 'whatsapp', name || null, when, referral?.source || null, referral?.adId || null, referral?.headline || null]
     );
     conversation = await getConversationByWaId(waId);
   }
@@ -164,6 +164,43 @@ async function updateMessageStatus(waMessageId, status, error = null) {
 async function markConversationRead(id) {
   await createDb();
   await run('UPDATE conversations SET unread = 0 WHERE id = ?', [Number(id)]);
+}
+
+/** Estado do agente de IA na conversa: pausado e respostas automaticas ja dadas. */
+async function setConversationAgent(id, { paused, autoCount } = {}) {
+  await createDb();
+  const sets = [];
+  const params = [];
+  if (paused !== undefined) {
+    sets.push('agent_paused = ?');
+    params.push(paused ? 1 : 0);
+  }
+  if (autoCount !== undefined) {
+    sets.push('agent_auto_count = ?');
+    params.push(Math.max(0, Math.trunc(Number(autoCount) || 0)));
+  }
+  if (!sets.length) return getConversationById(id);
+  params.push(Number(id));
+  await run(`UPDATE conversations SET ${sets.join(', ')} WHERE id = ?`, params);
+  return getConversationById(id);
+}
+
+// ----------------------------------------------------------- Integracoes
+
+/** Linhas cruas: { key, data (objeto), updated_at, updated_by }. Segredos continuam cifrados. */
+async function listIntegrationSettings() {
+  await createDb();
+  const rows = await all('SELECT * FROM integration_settings ORDER BY key');
+  return rows.map((row) => ({ ...row, data: parseJson(row.data) || {} }));
+}
+
+async function saveIntegrationSetting(key, data, updatedBy = null) {
+  await createDb();
+  await run(
+    `INSERT INTO integration_settings (key, data, updated_at, updated_by) VALUES (?, ?, ?, ?)
+     ON CONFLICT (key) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at, updated_by = excluded.updated_by RETURNING key`,
+    [String(key), JSON.stringify(data || {}), stamp(), updatedBy]
+  );
 }
 
 // -------------------------------------------------------------- Anuncios
@@ -216,6 +253,9 @@ module.exports = {
   recordOutboundMessage,
   updateMessageStatus,
   markConversationRead,
+  setConversationAgent,
+  listIntegrationSettings,
+  saveIntegrationSetting,
   upsertAdSpend,
   listAdSpend,
   deleteAdSpend,

@@ -239,10 +239,21 @@
           <div id="movementList"></div>
           <div id="cashMessage" class="form-message" aria-live="polite"></div>
         </section>
+
+        <section class="admin-card" style="margin-top: 24px;" aria-labelledby="intTitle">
+          <h2 id="intTitle" style="margin-top: 0;">Integrações e agentes</h2>
+          <p class="muted-text">
+            Chaves do WhatsApp, do Instagram, dos anúncios da Meta e do agente de atendimento com IA. Só o dono vê esta parte.
+            As chaves ficam guardadas cifradas: depois de salvas, aparece só o final delas. Cada alteração fica no Log do sistema, sem o valor.
+          </p>
+          <p id="intCifra" class="int-aviso hidden"></p>
+          <div id="intLista" class="int-lista"><p class="muted-text">Carregando integrações…</p></div>
+        </section>
       </main>
     </div>
 
     <script src="/js/core.js"></script>
     <script src="/admin-config.js"></script>
+    <script src="/admin-integracoes.js"></script>
   </body>
 </html>
