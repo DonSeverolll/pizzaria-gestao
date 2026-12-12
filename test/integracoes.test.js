@@ -188,6 +188,12 @@ test('agente: usa ferramenta, devolve o resultado e responde', async (t) => {
   assert.equal(primeiro.fallbacks, 'default');
   assert.deepEqual(primeiro.system[0].cache_control, { type: 'ephemeral' });
   assert.ok(!('tool_choice' in primeiro));
+  // Nome do perfil do cliente nunca vai no prompt de sistema: entra marcado na conversa.
+  assert.ok(!JSON.stringify(primeiro.system).includes('Ana'));
+  assert.deepEqual(primeiro.messages[0].content, [
+    { type: 'text', text: '<perfil_do_cliente>Nome no perfil: Ana</perfil_do_cliente>' },
+    { type: 'text', text: 'tem calabresa?' },
+  ]);
   // Segunda volta: resposta inteira do modelo (com o raciocinio) + resultado da ferramenta.
   assert.equal(segundo.messages.length, 3);
   assert.equal(segundo.messages[1].role, 'assistant');

@@ -188,12 +188,21 @@ async function dadosDaLoja(baseUrl) {
   };
 }
 
+// Fatos do sistema (hora e canal) vao no prompt de sistema; o nome do
+// cliente vem do perfil dele no WhatsApp/Instagram, entao fica fora do
+// sistema: entra na conversa, marcado como dado (contextoDoCliente).
 function contextoDaConversa(conversa, agora = new Date()) {
   const dia = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: FUSO }).format(agora);
-  return [
-    `Agora: ${dia} (horário de Recife).`,
-    `Canal: ${canalDa(conversa) === 'instagram' ? 'Instagram Direct' : 'WhatsApp'}. Cliente: ${conversa.name || 'sem nome'}.`,
-  ].join('\n');
+  return [`Agora: ${dia} (horário de Recife).`, `Canal: ${canalDa(conversa) === 'instagram' ? 'Instagram Direct' : 'WhatsApp'}.`].join('\n');
+}
+
+/** Junta o nome do perfil do cliente (dado, nao instrucao) a primeira mensagem dele. */
+function comContextoDoCliente(mensagens, conversa) {
+  const nome = String(conversa?.name || '').replace(/[\r\n<>]/g, ' ').trim().slice(0, 80);
+  if (!nome || !mensagens.length || mensagens[0].role !== 'user') return mensagens;
+  const [primeira, ...resto] = mensagens;
+  const conteudo = typeof primeira.content === 'string' ? [{ type: 'text', text: primeira.content }] : primeira.content;
+  return [{ role: 'user', content: [{ type: 'text', text: `<perfil_do_cliente>Nome no perfil: ${nome}</perfil_do_cliente>` }, ...conteudo] }, ...resto];
 }
 
 // ------------------------------------------------------- Chamada ao modelo
@@ -243,7 +252,7 @@ async function executar({ cfg, mensagens, loja, conversa, client, variantesDoTel
     { type: 'text', text: montarSistema(cfg.instrucoes, loja), cache_control: { type: 'ephemeral' } },
     { type: 'text', text: contextoDaConversa(conversa, agora) },
   ];
-  const historico = [...mensagens];
+  const historico = comContextoDoCliente([...mensagens], conversa);
   const execucao = { resultado: 'erro', texto: null, motivo: null, ferramentas: [], tokens: { entrada: 0, saida: 0 } };
   // O Haiku nao tem fallback no servidor; nos demais, uma recusa por engano
   // dos classificadores e refeita por outro modelo dentro da mesma chamada.
